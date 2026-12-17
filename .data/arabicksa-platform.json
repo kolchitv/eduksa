@@ -1,0 +1,30 @@
+{
+  "settings": {
+    "monthlyPriceSar": 5,
+    "yearlyPriceSar": 49,
+    "trialDays": 7,
+    "freeDailyAiLimit": 12,
+    "premiumDailyAiLimit": 120,
+    "monthlyBudgetCapSar": 50,
+    "aiTutorEnabled": true,
+    "nonNativeTrackEnabled": true,
+    "teacherSpaceEnabled": true,
+    "subscriptionsEnabled": true,
+    "elevenLabsEnabled": true,
+    "paymentGatewayMode": "sandbox_pending_merchant",
+    "merchantVerified": false,
+    "updatedAt": "2026-12-17T19:08:15.475Z"
+  },
+  "users": {},
+  "aiMetrics": {
+    "todayDateKey": "2026-12-17",
+    "todayRequests": 0,
+    "monthKey": "2026-12",
+    "monthRequests": 0,
+    "totalRequests": 0,
+    "totalTokensEstimated": 0,
+    "estimatedCostSar": 0,
+    "localZeroCostCalls": 1
+  },
+  "paymentsLedger": []
+}

@@ -20,6 +20,7 @@ import {
   ComprehensionQuestion, 
   VocabularyItem 
 } from '../../types/readingPath';
+import { ElevenLabsTriggerButton } from '../elevenlabs/ElevenLabsTriggerButton';
 
 interface ReadingTextModalProps {
   isOpen: boolean;
@@ -319,13 +320,23 @@ export const ReadingTextModal: React.FC<ReadingTextModalProps> = ({
 
           {/* Reading Content Input */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
               <label className="text-xs font-bold text-slate-700">
                 محتوى النص القرائي (يُفضل كتابته بالحركات التامة):
               </label>
-              <span className="text-[11px] text-slate-500 font-semibold">
-                عدد الكلمات: {content.trim().split(/\s+/).filter(Boolean).length}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-slate-500 font-semibold">
+                  عدد الكلمات: {content.trim().split(/\s+/).filter(Boolean).length}
+                </span>
+                {content.trim() && (
+                  <ElevenLabsTriggerButton
+                    text={content}
+                    title={title || 'نص قرائي'}
+                    lessonTag={`reading-path-lvl${level}`}
+                    compact
+                  />
+                )}
+              </div>
             </div>
             <textarea
               rows={5}
@@ -386,18 +397,26 @@ export const ReadingTextModal: React.FC<ReadingTextModalProps> = ({
             {newVocabulary.length > 0 && (
               <div className="space-y-2 mb-3">
                 {newVocabulary.map((v, i) => (
-                  <div key={i} className="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-xs">
+                  <div key={i} className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-xs">
                     <div>
                       <span className="font-extrabold text-emerald-800 ml-2">({v.word})</span>
                       <span className="text-slate-600">: {v.meaning}</span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveVocab(i)}
-                      className="text-rose-500 hover:text-rose-700 p-1 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <ElevenLabsTriggerButton
+                        text={`${v.word}: ${v.meaning}`}
+                        title={`مفردة: ${v.word}`}
+                        lessonTag={`reading-vocab-lvl${level}`}
+                        compact
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveVocab(i)}
+                        className="text-rose-500 hover:text-rose-700 p-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -447,15 +466,25 @@ export const ReadingTextModal: React.FC<ReadingTextModalProps> = ({
             <div className="space-y-3">
               {questions.map((q, qIndex) => (
                 <div key={q.id || qIndex} className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-black text-slate-700">السؤال {qIndex + 1}:</span>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveQuestion(qIndex)}
-                      className="text-rose-500 hover:text-rose-700 p-1 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      {q.question.trim() && (
+                        <ElevenLabsTriggerButton
+                          text={q.question}
+                          title={`سؤال فهم ${qIndex + 1}`}
+                          lessonTag={`reading-question-lvl${level}`}
+                          compact
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveQuestion(qIndex)}
+                        className="text-rose-500 hover:text-rose-700 p-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
 
                   <input

@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { audioManager } from '../utils/audio';
 import {
   Music,
   Search,
@@ -49,8 +50,6 @@ export const EducationalSongsStudio: React.FC = () => {
       return [];
     }
   });
-
-  const speechUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
 
   // Auto-select song from URL parameter if provided (e.g. ?song=laha-assabah)
   useEffect(() => {
@@ -107,34 +106,22 @@ export const EducationalSongsStudio: React.FC = () => {
     });
   }, [selectedCategory, searchQuery, favorites]);
 
-  // Audio recitation via SpeechSynthesis
+  // Audio recitation via ElevenLabs Arabic Educational AudioManager
   const stopSpeech = () => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      setIsPlaying(false);
-    }
+    audioManager.stopSpeaking();
+    setIsPlaying(false);
   };
 
   const playSongAudio = (song: SongItem) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-
-    window.speechSynthesis.cancel();
-
-    const fullText = `${song.title}. ${song.verses.join('. ')}`;
-    const utterance = new SpeechSynthesisUtterance(fullText);
-    utterance.lang = 'ar-SA';
-    utterance.rate = playbackSpeed;
-
-    const voices = window.speechSynthesis.getVoices();
-    const arabicVoice = voices.find((v) => v.lang.startsWith('ar'));
-    if (arabicVoice) utterance.voice = arabicVoice;
-
-    utterance.onend = () => setIsPlaying(false);
-    utterance.onerror = () => setIsPlaying(false);
-
-    speechUtteranceRef.current = utterance;
-    window.speechSynthesis.speak(utterance);
+    audioManager.stopSpeaking();
+    const fullText = `${song.title}. ${song.verses.join('، ')}`;
     setIsPlaying(true);
+    audioManager
+      .speakArabic(fullText, playbackSpeed)
+      .catch(() => {})
+      .finally(() => {
+        setIsPlaying(false);
+      });
   };
 
   const togglePlayAudio = () => {

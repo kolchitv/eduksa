@@ -1,4 +1,5 @@
 // Audio utility for Arabic Speech Synthesis, Dual-Engine Cloud/Local TTS, and Web Audio Effects
+import { findActiveLessonAudioUrlByText } from './elevenlabsCloudStore';
 
 export type TtsEngineMode = 'auto' | 'cloud' | 'local';
 
@@ -8,7 +9,7 @@ class AudioManager {
   private currentAudio: HTMLAudioElement | null = null;
   private currentUtterance: SpeechSynthesisUtterance | null = null;
   private ttsMode: TtsEngineMode = 'auto';
-  private audioCache = new Map<string, string>(); // text -> blob or url
+  private audioCache = new Map<string, { url: string; appliedServerSpeed: number; provider: string }>();
   private speakingListeners = new Set<(isSpeaking: boolean, text: string) => void>();
   private unlocked = false;
   private voices: SpeechSynthesisVoice[] = [];
@@ -293,8 +294,18 @@ class AudioManager {
       return this.speakWithWebSpeech(cleanText, rate);
     }
 
-    // Default to high quality Cloud TTS with fallback
+    // Default to Saved ElevenLabs Studio Clip -> Free Cloud TTS -> Web Speech fallback
     try {
+      const savedElevenLabsUrl = await Promise.race<string | null>([
+        findActiveLessonAudioUrlByText(cleanText),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+      ]);
+
+      if (savedElevenLabsUrl) {
+        await this.playDirectAudioUrl(savedElevenLabsUrl, rate);
+        return;
+      }
+
       await this.speakWithCloudAudio(cleanText, rate);
     } catch (err) {
       console.warn('Cloud audio playback failed, falling back to Web Speech:', err);
@@ -309,19 +320,14 @@ class AudioManager {
   }
 
   /**
-   * Speaks via HTMLAudioElement using /api/tts proxy, or direct Google TTS
+   * Plays a pre-saved ElevenLabs MP3 Blob URL with playback rate support
    */
-  private speakWithCloudAudio(cleanText: string, rate: number = 0.85): Promise<void> {
+  private playDirectAudioUrl(url: string, rate: number = 1): Promise<void> {
     return new Promise((resolve, reject) => {
-      // Primary source: Local backend proxy with cache
-      const primaryUrl = `/api/tts?text=${encodeURIComponent(cleanText)}`;
-      // Secondary fallback source: Direct Google Translate TTS endpoint
-      const fallbackUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=ar&client=tw-ob&q=${encodeURIComponent(cleanText)}`;
-
-      const clampedRate = Math.max(0.4, Math.min(1.5, rate));
+      const clampedRate = Math.max(0.65, Math.min(1.4, rate));
       const audio = new Audio();
       this.currentAudio = audio;
-      
+
       const enforceRate = () => {
         try {
           audio.playbackRate = clampedRate;
@@ -333,50 +339,130 @@ class AudioManager {
       audio.playbackRate = clampedRate;
       audio.addEventListener('loadedmetadata', enforceRate);
       audio.addEventListener('play', enforceRate);
-      audio.addEventListener('canplay', enforceRate);
-
-      let hasFallenBack = false;
 
       audio.onended = () => {
-        if (this.currentAudio === audio) {
-          this.currentAudio = null;
-        }
+        if (this.currentAudio === audio) this.currentAudio = null;
         resolve();
       };
 
       audio.onerror = () => {
-        if (!hasFallenBack) {
-          hasFallenBack = true;
-          // Try fallback direct URL
-          audio.src = fallbackUrl;
-          audio.load();
-          enforceRate();
-          audio.play().catch((playErr) => {
-            if (this.currentAudio === audio) this.currentAudio = null;
-            reject(playErr);
-          });
-        } else {
-          if (this.currentAudio === audio) this.currentAudio = null;
-          reject(new Error('Audio playback failed on both primary and fallback sources'));
-        }
+        if (this.currentAudio === audio) this.currentAudio = null;
+        reject(new Error('Saved ElevenLabs audio playback failed'));
       };
 
-      audio.src = primaryUrl;
+      audio.src = url;
       audio.load();
-      enforceRate();
-      audio.play().catch((playErr) => {
-        // If play() was blocked or failed, attempt direct URL
-        if (!hasFallenBack) {
-          hasFallenBack = true;
-          audio.src = fallbackUrl;
-          audio.load();
-          enforceRate();
-          audio.play().catch(reject);
-        } else {
-          reject(playErr);
-        }
+      audio.play().catch((err) => {
+        if (this.currentAudio === audio) this.currentAudio = null;
+        reject(err);
       });
     });
+  }
+
+  /**
+   * Fetches (or returns cached) ElevenLabs Arabic educational audio from /api/tts
+   */
+  private async fetchCloudTtsClip(
+    cleanText: string,
+    rate: number
+  ): Promise<{ url: string; appliedServerSpeed: number; provider: string }> {
+    const serverSpeedBucket = Math.round(Math.max(0.7, Math.min(1.15, rate)) * 10) / 10;
+    const cacheKey = `${cleanText}|${serverSpeedBucket.toFixed(1)}`;
+    const cached = this.audioCache.get(cacheKey);
+    if (cached) {
+      return cached;
+    }
+
+    const endpoint = `/api/tts?text=${encodeURIComponent(cleanText)}&rate=${encodeURIComponent(serverSpeedBucket.toFixed(1))}`;
+    const res = await fetch(endpoint, { method: 'GET' });
+    if (!res.ok) {
+      throw new Error(`TTS server responded with HTTP ${res.status}`);
+    }
+
+    const blob = await res.blob();
+    if (blob.size < 100) {
+      throw new Error('TTS server returned empty audio');
+    }
+
+    const provider = res.headers.get('X-TTS-Provider') || 'elevenlabs';
+    const appliedSpeedHeader = Number(res.headers.get('X-TTS-Applied-Speed'));
+    const appliedServerSpeed =
+      Number.isFinite(appliedSpeedHeader) && appliedSpeedHeader > 0 ? appliedSpeedHeader : 1;
+
+    const url = URL.createObjectURL(blob);
+    const entry = { url, appliedServerSpeed, provider };
+
+    if (this.audioCache.size >= 120) {
+      const oldestKey = this.audioCache.keys().next().value;
+      if (oldestKey) {
+        const oldEntry = this.audioCache.get(oldestKey);
+        if (oldEntry) {
+          try {
+            URL.revokeObjectURL(oldEntry.url);
+          } catch {}
+        }
+        this.audioCache.delete(oldestKey);
+      }
+    }
+
+    this.audioCache.set(cacheKey, entry);
+    return entry;
+  }
+
+  /**
+   * Speaks via HTMLAudioElement using ElevenLabs-powered /api/tts proxy (with browser cache),
+   * falling back to direct Google TTS if the server is unreachable.
+   */
+  private async speakWithCloudAudio(cleanText: string, rate: number = 0.85): Promise<void> {
+    try {
+      const clip = await this.fetchCloudTtsClip(cleanText, rate);
+      // ElevenLabs applies natural speed natively; only apply subtle browser playbackRate when requested rate is outside [0.7, 1.15] (e.g. 0.5x slow articulation)
+      const clientPlaybackRate =
+        clip.provider === 'elevenlabs'
+          ? Math.max(0.6, Math.min(1.35, rate / clip.appliedServerSpeed))
+          : Math.max(0.4, Math.min(1.5, rate));
+
+      await this.playDirectAudioUrl(clip.url, clientPlaybackRate);
+      return;
+    } catch (primaryErr) {
+      // Fallback to direct Google Translate TTS if /api/tts failed
+      await new Promise<void>((resolve, reject) => {
+        const fallbackUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=ar&client=tw-ob&q=${encodeURIComponent(cleanText.slice(0, 350))}`;
+        const clampedRate = Math.max(0.4, Math.min(1.5, rate));
+        const audio = new Audio();
+        this.currentAudio = audio;
+
+        const enforceRate = () => {
+          try {
+            audio.playbackRate = clampedRate;
+            audio.defaultPlaybackRate = clampedRate;
+          } catch (e) {}
+        };
+
+        audio.defaultPlaybackRate = clampedRate;
+        audio.playbackRate = clampedRate;
+        audio.addEventListener('loadedmetadata', enforceRate);
+        audio.addEventListener('play', enforceRate);
+
+        audio.onended = () => {
+          if (this.currentAudio === audio) this.currentAudio = null;
+          resolve();
+        };
+
+        audio.onerror = () => {
+          if (this.currentAudio === audio) this.currentAudio = null;
+          reject(primaryErr);
+        };
+
+        audio.src = fallbackUrl;
+        audio.load();
+        enforceRate();
+        audio.play().catch((playErr) => {
+          if (this.currentAudio === audio) this.currentAudio = null;
+          reject(playErr);
+        });
+      });
+    }
   }
 
   /**
@@ -596,55 +682,93 @@ class AudioManager {
       // Start fallback pacing in case boundary events do not fire
       scheduleNextWord();
     } else {
-      // Cloud Audio with calibrated timer synchronization
+      // ElevenLabs Educational Cloud Audio (with saved Studio clip priority + calibrated word highlight sync)
       const audio = new Audio();
       this.currentAudio = audio;
-      audio.playbackRate = Math.max(0.5, Math.min(1.5, rate));
 
-      audio.onloadedmetadata = () => {
-        if (audio.duration && Number.isFinite(audio.duration)) {
-          const totalMs = (audio.duration * 1000) / audio.playbackRate;
-          const totalChars = words.reduce((acc, w) => acc + Math.max(w.length, 3), 0);
-          // Recalibrate durations based on exact audio duration
-          words.forEach((w, i) => {
-            const ratio = Math.max(w.length, 3) / totalChars;
-            wordDurations[i] = totalMs * ratio;
-          });
-        }
-      };
+      const startPlaybackWithUrl = (audioSrc: string, playbackRate: number) => {
+        if (cancelled) return;
+        const clampedRate = Math.max(0.5, Math.min(1.5, playbackRate));
+        audio.defaultPlaybackRate = clampedRate;
+        audio.playbackRate = clampedRate;
 
-      audio.onended = () => {
-        if (timerId) clearTimeout(timerId);
-        if (!cancelled) {
-          onWordChange(words.length - 1, words[words.length - 1]);
-          setTimeout(() => {
-            this.notifySpeaking(false, '');
-            onEnd();
-          }, 200);
-        }
-      };
+        audio.onloadedmetadata = () => {
+          if (audio.duration && Number.isFinite(audio.duration)) {
+            const totalMs = (audio.duration * 1000) / audio.playbackRate;
+            const totalChars = words.reduce((acc, w) => acc + Math.max(w.length, 3), 0);
+            words.forEach((w, i) => {
+              const ratio = Math.max(w.length, 3) / totalChars;
+              wordDurations[i] = totalMs * ratio;
+            });
+          }
+        };
 
-      audio.onerror = () => {
-        // Fallback to web speech
-        this.speakWithWebSpeech(cleanText, rate).then(() => {
-          if (!cancelled) onEnd();
-        });
-      };
+        audio.onplay = () => {
+          if (!cancelled && !isPaused && !timerId) {
+            scheduleNextWord();
+          }
+        };
 
-      audio.src = `/api/tts?text=${encodeURIComponent(cleanText)}`;
-      audio.load();
-      audio.play().catch(() => {
-        // Fallback to Google TTS direct
-        audio.src = `https://translate.google.com/translate_tts?ie=UTF-8&tl=ar&client=tw-ob&q=${encodeURIComponent(cleanText)}`;
+        audio.onended = () => {
+          if (timerId) clearTimeout(timerId);
+          if (!cancelled) {
+            onWordChange(words.length - 1, words[words.length - 1]);
+            setTimeout(() => {
+              this.notifySpeaking(false, '');
+              onEnd();
+            }, 200);
+          }
+        };
+
+        audio.onerror = () => {
+          if (timerId) clearTimeout(timerId);
+          if (!cancelled) {
+            this.speakWithWebSpeech(cleanText, rate).then(() => {
+              if (!cancelled) onEnd();
+            });
+          }
+        };
+
+        audio.src = audioSrc;
         audio.load();
         audio.play().catch(() => {
+          if (cancelled) return;
           this.speakWithWebSpeech(cleanText, rate).then(() => {
             if (!cancelled) onEnd();
           });
         });
-      });
+      };
 
-      scheduleNextWord();
+      (async () => {
+        try {
+          const savedElevenLabsUrl = await Promise.race<string | null>([
+            findActiveLessonAudioUrlByText(cleanText),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 1200)),
+          ]);
+          if (cancelled) return;
+
+          if (savedElevenLabsUrl) {
+            startPlaybackWithUrl(savedElevenLabsUrl, rate);
+            return;
+          }
+
+          const clip = await this.fetchCloudTtsClip(cleanText, rate);
+          if (cancelled) return;
+
+          const effectiveRate =
+            clip.provider === 'elevenlabs'
+              ? Math.max(0.6, Math.min(1.35, rate / clip.appliedServerSpeed))
+              : Math.max(0.5, Math.min(1.5, rate));
+
+          startPlaybackWithUrl(clip.url, effectiveRate);
+        } catch {
+          if (cancelled) return;
+          startPlaybackWithUrl(
+            `https://translate.google.com/translate_tts?ie=UTF-8&tl=ar&client=tw-ob&q=${encodeURIComponent(cleanText.slice(0, 350))}`,
+            rate
+          );
+        }
+      })();
     }
 
     return {

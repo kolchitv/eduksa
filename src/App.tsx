@@ -4,6 +4,7 @@ import { GRADES_DATA } from './data/curriculumData';
 import { Header } from './components/Header';
 import { GradeSelector } from './components/GradeSelector';
 import { FoundationStudio } from './components/FoundationStudio';
+import { LearningGamesHub } from './components/games/LearningGamesHub';
 import { KgStudio } from './components/KgStudio';
 import { UnitViewer } from './components/UnitViewer';
 import { QuizHub } from './components/QuizHub';
@@ -21,9 +22,7 @@ import { ReadingPathwayStudio } from './components/readingPath/ReadingPathwayStu
 import { SummariesStudio } from './components/SummariesStudio';
 import { SpellingChampionsStudio } from './components/SpellingChampionsStudio';
 import { Grade1WrittenWorksheetStudio } from './components/Grade1WrittenWorksheetStudio';
-import { LearningGamesHub } from './components/games/LearningGamesHub';
-import { ExamsHub } from './components/ExamsHub';
-import { DailyStudyReminderModal } from './components/DailyStudyReminderModal';
+import { EducationalSongsStudio } from './components/EducationalSongsStudio';
 import { TabType } from './components/Header';
 import { GRADE1_SUPPORT_DRIVE_URL } from './data/grade1SupportPlansData';
 import { 
@@ -32,6 +31,17 @@ import {
   getSeoMetadata, 
   applySeoMetadataToDom 
 } from './utils/seoRouting';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { ElevenLabsProvider, useElevenLabs } from './context/ElevenLabsContext';
+import { ElevenLabsDrawer } from './components/elevenlabs/ElevenLabsDrawer';
+import { AuthPlatformProvider, useAuthPlatform } from './context/AuthPlatformContext';
+import { AccountRoleModal } from './components/platform/AccountRoleModal';
+import { SubscriptionPlansModal } from './components/platform/SubscriptionPlansModal';
+import { ParentDashboard } from './components/platform/ParentDashboard';
+import { AdminDashboard } from './components/platform/AdminDashboard';
+import { NonNativeArabicTrack } from './components/tracks/NonNativeArabicTrack';
+import { TeacherSpaceHub } from './components/tracks/TeacherSpaceHub';
+import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 import { 
   BookOpen, 
   Sparkles, 
@@ -52,7 +62,15 @@ import {
   X
 } from 'lucide-react';
 
-export default function App() {
+function AppContent() {
+  const { openStudio } = useElevenLabs();
+  const {
+    isAuthModalOpen,
+    closeAuthModal,
+    isPricingModalOpen,
+    closePricingModal,
+    openPricingModal,
+  } = useAuthPlatform();
   const initialRoute = parseRouteFromLocation();
   const [currentGrade, setCurrentGrade] = useState<GradeId>(initialRoute.grade);
   const [activeTab, setActiveTab] = useState<TabType>(initialRoute.tab);
@@ -61,8 +79,6 @@ export default function App() {
   const [completedQuizzes, setCompletedQuizzes] = useState<string[]>(['quiz_found_1']);
   const [isCertificateOpen, setIsCertificateOpen] = useState<boolean>(false);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState<boolean>(false);
-  const [isDailyReminderOpen, setIsDailyReminderOpen] = useState<boolean>(false);
-  const [hoursSinceLastVisit, setHoursSinceLastVisit] = useState<number>(0);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedReadingTrack, setSelectedReadingTrack] = useState<'all' | 'struggling' | 'short_text' | 'advanced'>(initialRoute.readingTrack || 'all');
   const [copiedLinkToast, setCopiedLinkToast] = useState<boolean>(false);
@@ -105,69 +121,6 @@ export default function App() {
       if (savedQuizzes) setCompletedQuizzes(JSON.parse(savedQuizzes));
     } catch (e) {}
   }, []);
-
-  // Auto-open install and telegram modal on first visit after 2.5s
-  useEffect(() => {
-    try {
-      const alreadyDismissed = sessionStorage.getItem('lughati_install_popup_dismissed');
-      if (!alreadyDismissed) {
-        const timer = setTimeout(() => {
-          setIsInstallModalOpen(true);
-        }, 2500);
-        return () => clearTimeout(timer);
-      }
-    } catch (e) {}
-  }, []);
-
-  // Daily study reminder: trigger if user hasn't opened app for >= 24 hours
-  useEffect(() => {
-    try {
-      const LAST_ACTIVE_KEY = 'lughati_last_active_timestamp';
-      const DISMISSED_SESSION_KEY = 'lughati_daily_reminder_dismissed_session';
-
-      const lastActiveStr = localStorage.getItem(LAST_ACTIVE_KEY);
-      const now = Date.now();
-      const alreadyDismissedThisSession = sessionStorage.getItem(DISMISSED_SESSION_KEY);
-
-      if (lastActiveStr) {
-        const lastActive = parseInt(lastActiveStr, 10);
-        const elapsedHours = (now - lastActive) / (1000 * 60 * 60);
-        setHoursSinceLastVisit(elapsedHours);
-
-        // If >= 24 hours have passed and not already shown/dismissed in this session
-        if (elapsedHours >= 24 && !alreadyDismissedThisSession) {
-          const reminderTimer = setTimeout(() => {
-            setIsDailyReminderOpen(true);
-          }, 1500);
-          return () => clearTimeout(reminderTimer);
-        }
-      } else {
-        // Initial first visit: record timestamp
-        localStorage.setItem(LAST_ACTIVE_KEY, now.toString());
-        setHoursSinceLastVisit(0);
-      }
-    } catch (e) {}
-  }, []);
-
-  const handleCloseDailyReminder = () => {
-    setIsDailyReminderOpen(false);
-    try {
-      sessionStorage.setItem('lughati_daily_reminder_dismissed_session', 'true');
-      localStorage.setItem('lughati_last_active_timestamp', Date.now().toString());
-      setHoursSinceLastVisit(0);
-    } catch (e) {}
-  };
-
-  const handleSimulate24Hours = () => {
-    try {
-      // Simulate 25 hours in the past
-      const past25Hours = Date.now() - (25 * 60 * 60 * 1000);
-      localStorage.setItem('lughati_last_active_timestamp', past25Hours.toString());
-      sessionStorage.removeItem('lughati_daily_reminder_dismissed_session');
-      setHoursSinceLastVisit(25);
-      setIsDailyReminderOpen(true);
-    } catch (e) {}
-  };
 
   const handleUpdateStudentName = (name: string) => {
     setStudentName(name);
@@ -258,7 +211,9 @@ export default function App() {
   const currentCurriculum = GRADES_DATA[currentGrade] || GRADES_DATA.foundation;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans overflow-x-hidden max-w-full w-full">
+      <OfflineIndicator />
+
       {/* Toast Notification for Copied SEO Page Link */}
       {copiedLinkToast && (
         <div className="fixed top-18 left-1/2 -translate-x-1/2 z-50 bg-slate-950 text-white px-5 py-2.5 rounded-2xl shadow-2xl border-2 border-emerald-400 flex items-center gap-2.5 text-xs sm:text-sm font-black animate-in fade-in zoom-in-95 duration-200">
@@ -290,11 +245,9 @@ export default function App() {
         onSearchQuery={handleSearchQuery}
         onOpenInstallModal={() => setIsInstallModalOpen(true)}
         onCopyPageLink={handleCopyCurrentPageLink}
-        onOpenDailyReminder={() => setIsDailyReminderOpen(true)}
-        isReminderOverdue={hoursSinceLastVisit >= 24}
       />
 
-      {/* Main Grade Selector Ribbon */}
+      {/* Full Grade Selector Banner matching arabicksa.com */}
       <GradeSelector
         selectedGrade={currentGrade}
         onSelectGrade={(g) => {
@@ -316,14 +269,13 @@ export default function App() {
           setCurrentGrade('grade1');
           setActiveTab('grade1_workbook');
         }}
-        onOpenExams={() => setActiveTab('exams')}
       />
 
       {/* Main View Router */}
-      <main className="flex-1 pb-16">
+      <main className="flex-1 pb-16" dir="rtl">
         {activeTab === 'kg' && <KgStudio />}
 
-        {activeTab === 'units' && (
+        {(activeTab === 'units' || activeTab === 'home') && (
           <UnitViewer
             curriculum={currentCurriculum}
             onOpenQuizForLesson={() => setActiveTab('quiz')}
@@ -332,7 +284,6 @@ export default function App() {
             onOpenReadingPathway={handleOpenReadingPathway}
             onOpenSummaries={() => setActiveTab('summaries')}
             onOpenSpellingChampions={() => setActiveTab('spelling_champions')}
-            onOpenExams={() => setActiveTab('exams')}
           />
         )}
 
@@ -353,6 +304,7 @@ export default function App() {
 
         {activeTab === 'books' && (
           <TextbooksLibrary
+            initialGrade={currentGrade}
             onSelectGradeAndUnit={(grade, _unitNumber) => {
               setCurrentGrade(grade);
               setActiveTab('units');
@@ -388,16 +340,6 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'exams' && (
-          <ExamsHub
-            currentGrade={currentGrade}
-            studentName={studentName}
-            onAddStars={handleAddStars}
-            onQuizCompleted={handleQuizCompleted}
-            onBackToHome={() => setActiveTab('units')}
-          />
-        )}
-
         {activeTab === 'ai' && <AiTutor currentGrade={currentGrade} />}
 
         {activeTab === 'reading_path' && (
@@ -411,7 +353,7 @@ export default function App() {
 
         {activeTab === 'whiteboard' && <InteractiveWhiteboard />}
 
-        {activeTab === 'spelling_champions' && (
+        {(activeTab === 'spelling_champions' || activeTab === 'spelling') && (
           <SpellingChampionsStudio
             studentName={studentName}
             onAddStars={handleAddStars}
@@ -419,6 +361,8 @@ export default function App() {
             onBackToHome={() => setActiveTab('units')}
           />
         )}
+
+        {activeTab === 'songs' && <EducationalSongsStudio />}
 
         {activeTab === 'grade1_workbook' && (
           <Grade1WrittenWorksheetStudio
@@ -457,10 +401,38 @@ export default function App() {
             completedQuizzes={completedQuizzes}
             currentGrade={currentGrade}
             onOpenCertificate={() => setIsCertificateOpen(true)}
-            onOpenDailyReminder={() => setIsDailyReminderOpen(true)}
           />
         )}
+
+        {activeTab === 'non_native' && (
+          <NonNativeArabicTrack onOpenSmartTutor={() => setActiveTab('ai')} />
+        )}
+
+        {activeTab === 'teacher_space' && (
+          <TeacherSpaceHub onNavigateTab={setActiveTab} />
+        )}
+
+        {activeTab === 'parent_dashboard' && (
+          <ParentDashboard onNavigateTab={setActiveTab} />
+        )}
+
+        {activeTab === 'admin_dashboard' && <AdminDashboard />}
       </main>
+
+      {/* Account & Role Modal */}
+      <AccountRoleModal
+        isOpen={isAuthModalOpen}
+        onClose={closeAuthModal}
+        onOpenParentDashboard={() => setActiveTab('parent_dashboard')}
+        onOpenAdminDashboard={() => setActiveTab('admin_dashboard')}
+        onOpenPricing={openPricingModal}
+      />
+
+      {/* SAR Subscriptions & 7-Day Free Trial Modal */}
+      <SubscriptionPlansModal
+        isOpen={isPricingModalOpen}
+        onClose={closePricingModal}
+      />
 
       {/* Certificate Modal */}
       <CertificateModal
@@ -481,20 +453,6 @@ export default function App() {
             sessionStorage.setItem('lughati_install_popup_dismissed', 'true');
           } catch (e) {}
         }}
-      />
-
-      {/* Daily Study Reminder Modal (24h Inactive Check) */}
-      <DailyStudyReminderModal
-        isOpen={isDailyReminderOpen}
-        onClose={handleCloseDailyReminder}
-        studentName={studentName}
-        stars={stars}
-        hoursSinceLastVisit={hoursSinceLastVisit}
-        onNavigateToTab={(tab) => {
-          setActiveTab(tab);
-          handleCloseDailyReminder();
-        }}
-        onSimulate24Hours={handleSimulate24Hours}
       />
 
       {/* Saudi Platform Footer */}
@@ -665,6 +623,22 @@ export default function App() {
                 <li>• المُعرب النحوي ومساعد المعلم الذكي</li>
                 <li>• أوراق العمل ونماذج تحسين الخط الجاهزة للطباعة</li>
                 <li>• شهادات التفوق والتقدير المعتمدة</li>
+                <li className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openStudio({
+                        text: 'بَ، بِ، بُ',
+                        title: 'استوديو الصوت العربي',
+                        lessonTag: 'studio-direct',
+                        initialTab: 'generate',
+                      })
+                    }
+                    className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs transition-colors cursor-pointer"
+                  >
+                    استوديو الصوت العربي (ElevenLabs)
+                  </button>
+                </li>
               </ul>
             </div>
           </div>
@@ -672,7 +646,7 @@ export default function App() {
           {/* Copyright & Disclaimer */}
           <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-500">
             <p>
-              جميع الحقوق محفوظة لمنهاج لغتي الجميلة © ١٤٤٧ - ١٤٤٨ هـ • المملكة العربية السعودية 🇸🇦
+              جميع الحقوق محفوظة لمنصة Arabicksa • ArabiaEasy Prof SAID © ١٤٤٧ - ١٤٤٨ هـ • المملكة العربية السعودية 🇸🇦
             </p>
             <div className="flex items-center gap-4">
               <span>مصممة وفق معايير وزارة التعليم</span>
@@ -746,6 +720,21 @@ export default function App() {
           <span>خطط الدعم</span>
         </button>
       </div>
+
+      {/* ElevenLabs Arabic Audio Studio Drawer */}
+      <ElevenLabsDrawer />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AuthPlatformProvider>
+        <ElevenLabsProvider>
+          <AppContent />
+        </ElevenLabsProvider>
+      </AuthPlatformProvider>
+    </ErrorBoundary>
   );
 }

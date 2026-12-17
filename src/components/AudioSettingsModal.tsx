@@ -10,9 +10,12 @@ import {
   HelpCircle,
   Radio,
   Sliders,
-  RotateCcw
+  RotateCcw,
+  AudioLines
 } from 'lucide-react';
 import { audioManager, TtsEngineMode } from '../utils/audio';
+import { useElevenLabs } from '../context/ElevenLabsContext';
+import { FrenchBonjourPlayer } from './elevenlabs/FrenchBonjourPlayer';
 
 interface AudioSettingsModalProps {
   isOpen: boolean;
@@ -23,12 +26,34 @@ export const AudioSettingsModal: React.FC<AudioSettingsModalProps> = ({
   isOpen,
   onClose,
 }) => {
+  const { openStudio } = useElevenLabs();
   const [isMuted, setIsMuted] = useState<boolean>(audioManager.getIsMuted());
   const [engineMode, setEngineMode] = useState<TtsEngineMode>(audioManager.getTtsMode());
   const [hasLocalArabic, setHasLocalArabic] = useState<boolean>(false);
   const [testWord, setTestWord] = useState<string>('أَبِي');
   const [isTesting, setIsTesting] = useState<boolean>(false);
   const [testSuccess, setTestSuccess] = useState<boolean>(false);
+  const [activeVoiceInfo, setActiveVoiceInfo] = useState<{
+    provider: string;
+    voiceName: string;
+    modelId: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    fetch('/api/tts/info')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && data.voiceName) {
+          setActiveVoiceInfo({
+            provider: data.provider || 'elevenlabs',
+            voiceName: data.voiceName,
+            modelId: data.modelId || 'eleven_multilingual_v2',
+          });
+        }
+      })
+      .catch(() => {});
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -193,17 +218,22 @@ export const AudioSettingsModal: React.FC<AudioSettingsModalProps> = ({
                   className="mt-1 text-emerald-600 focus:ring-emerald-500" 
                 />
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-xs font-black text-slate-900">
-                      المحرك الذكي السحابي (موصى به لجميع الأجهزة)
+                      صوت ElevenLabs التعليمي العربي (موصى به لجميع الأجهزة)
                     </span>
                     <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-extrabold">
-                      المثالي
+                      ElevenLabs • {activeVoiceInfo?.modelId || 'eleven_multilingual_v2'}
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                    ينطق الكلمات بالحركات التامة (الفتحة، الضمة، الكسرة، التنوين، الشدة) بصوت بشري واضح جداً، ويعمل على كافة المتصفحات والهواتف.
+                    ينطق النصوص والكلمات العربية بالتشكيل التام عبر ElevenLabs بصوت تعليمي واضح ومناسب للتدريس، مع حفظ ذكي لتقليل استهلاك الرصيد.
                   </p>
+                  {activeVoiceInfo && activeVoiceInfo.provider === 'elevenlabs' && (
+                    <p className="text-[11px] text-emerald-800 font-bold mt-1">
+                      الصوت التعليمي النشط حالياً: <span className="underline">{activeVoiceInfo.voiceName}</span>
+                    </p>
+                  )}
                 </div>
               </label>
 
@@ -244,6 +274,37 @@ export const AudioSettingsModal: React.FC<AudioSettingsModalProps> = ({
               </label>
             </div>
           </div>
+
+          {/* ElevenLabs Studio Direct Entry */}
+          <div className="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-xs font-extrabold text-emerald-950 flex items-center gap-1.5">
+                <AudioLines className="w-4 h-4 text-emerald-700" />
+                <span>استوديو الصوت العربي — ElevenLabs</span>
+              </p>
+              <p className="text-[11px] text-emerald-900/80 leading-relaxed">
+                للمعلم والمشرف: توليد صوت عربي طبيعي بالتشكيل وحفظه في السحابة ليعمل تلقائياً في الدروس وتحميله كملف MP3.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                openStudio({
+                  text: 'بَ، بِ، بُ',
+                  title: 'مختبر الصوت العربي',
+                  lessonTag: 'audio-settings',
+                  initialTab: 'generate',
+                });
+              }}
+              className="h-9 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              فتح الاستوديو
+            </button>
+          </div>
+
+          {/* French "Bonjour !" ElevenLabs Audio Player */}
+          <FrenchBonjourPlayer compact />
 
           {/* Mute / Unmute State */}
           <div className="pt-2 border-t border-slate-200 flex items-center justify-between">

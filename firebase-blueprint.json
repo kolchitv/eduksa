@@ -1,0 +1,208 @@
+{
+  "entities": {
+    "ElevenLabsClip": {
+      "title": "ElevenLabs Audio Clip",
+      "description": "Metadata and deterministic cache key for a generated ElevenLabs Arabic MP3 audio clip reused across interactive lessons and downloadable for educational videos.",
+      "type": "object",
+      "properties": {
+        "clipHash": { "type": "string", "minLength": 16, "maxLength": 64, "pattern": "^[a-f0-9]{16,64}$" },
+        "normalizedTextKey": { "type": "string", "minLength": 16, "maxLength": 64, "pattern": "^[a-f0-9]{16,64}$" },
+        "plainTextKey": { "type": "string", "minLength": 16, "maxLength": 64, "pattern": "^[a-f0-9]{16,64}$" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 5000 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "voiceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "voiceName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "modelId": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "presetId": { "type": "string", "minLength": 1, "maxLength": 60, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mode": { "type": "string", "enum": ["standard", "phonics"] },
+        "stability": { "type": "number" },
+        "similarityBoost": { "type": "number" },
+        "style": { "type": "number" },
+        "speed": { "type": "number" },
+        "useSpeakerBoost": { "type": "boolean" },
+        "charCount": { "type": "number" },
+        "estimatedCredits": { "type": "number" },
+        "chunkCount": { "type": "number" },
+        "byteLength": { "type": "number" },
+        "mimeType": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "lessonTag": { "type": "string", "maxLength": 120 },
+        "isLessonActive": { "type": "boolean" },
+        "segmentIndex": { "type": "number" },
+        "parentGroupId": { "type": "string", "maxLength": 64 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "clipHash", "normalizedTextKey", "plainTextKey", "text", "title",
+        "voiceId", "voiceName", "modelId", "presetId", "mode",
+        "stability", "similarityBoost", "style", "speed", "useSpeakerBoost",
+        "charCount", "estimatedCredits", "chunkCount", "byteLength", "mimeType",
+        "lessonTag", "isLessonActive", "segmentIndex", "parentGroupId",
+        "createdByUid", "createdAt", "updatedAt"
+      ]
+    },
+    "ElevenLabsAudioChunk": {
+      "title": "ElevenLabs Audio Chunk",
+      "description": "Base64-encoded binary slice of an ElevenLabs MP3 audio file kept under Firestore's 1MB document limit.",
+      "type": "object",
+      "properties": {
+        "clipId": { "type": "string", "minLength": 16, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "index": { "type": "number" },
+        "data": { "type": "string", "minLength": 1, "maxLength": 250000 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clipId", "index", "data", "createdByUid", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "Authorized Admin Record",
+      "description": "Explicitly authorized admin UIDs allowed to manage platform settings and ElevenLabs cloud audio clips.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "Platform User Profile",
+      "description": "User identity, assigned educational role, track preferences, and parental consent settings.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "role": { "type": "string", "enum": ["learner", "parent", "teacher", "admin"] },
+        "preferredTrack": { "type": "string", "enum": ["saudi", "non_native", "teacher"] },
+        "cefrLevel": { "type": "string", "enum": ["A0", "A1", "A2"] },
+        "ageGroup": { "type": "string", "enum": ["kg", "early", "upper", "intermediate", "adult"] },
+        "parentUid": { "type": "string", "maxLength": 128 },
+        "parentalConsentGranted": { "type": "boolean" },
+        "retainAudioRecordings": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "displayName", "email", "role", "preferredTrack",
+        "cefrLevel", "ageGroup", "parentUid", "parentalConsentGranted",
+        "retainAudioRecordings", "createdAt", "updatedAt"
+      ]
+    },
+    "LearnerProgress": {
+      "title": "Learner Educational Progress",
+      "description": "Real learner metrics, mastered letters/words, reading difficulties, dictation results, skills needing support, and weekly evolution.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentUid": { "type": "string", "maxLength": 128 },
+        "learnerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "dailyMinutesToday": { "type": "number" },
+        "dailyDateKey": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "totalMinutes": { "type": "number" },
+        "totalSessions": { "type": "number" },
+        "stars": { "type": "number" },
+        "cefrLevel": { "type": "string", "enum": ["A0", "A1", "A2"] },
+        "masteredLetters": { "type": "array" },
+        "masteredWords": { "type": "array" },
+        "difficultWords": { "type": "array" },
+        "readingDifficulties": { "type": "array" },
+        "skillsNeedingSupport": { "type": "array" },
+        "acquiredSkills": { "type": "array" },
+        "dictationAverage": { "type": "number" },
+        "dictationCount": { "type": "number" },
+        "weeklyMinutes": { "type": "array" },
+        "recommendedActivities": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "parentUid", "learnerName", "dailyMinutesToday", "dailyDateKey",
+        "totalMinutes", "totalSessions", "stars", "cefrLevel",
+        "masteredLetters", "masteredWords", "difficultWords", "readingDifficulties",
+        "skillsNeedingSupport", "acquiredSkills", "dictationAverage", "dictationCount",
+        "weeklyMinutes", "recommendedActivities", "updatedAt"
+      ]
+    },
+    "ActivityLog": {
+      "title": "Learner Activity Log",
+      "description": "Immutable record of a completed learning activity, quiz, dictation, or AI tutor session.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentUid": { "type": "string", "maxLength": 128 },
+        "activityType": { "type": "string", "enum": ["shadowing", "conversation", "reading_aloud", "phonics", "fluency", "dictation", "diagnostic", "quiz", "curriculum"] },
+        "track": { "type": "string", "enum": ["saudi", "non_native", "teacher"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "score": { "type": "number" },
+        "durationMinutes": { "type": "number" },
+        "errorsDetected": { "type": "array" },
+        "wordsPracticed": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "logId", "uid", "parentUid", "activityType", "track",
+        "title", "score", "durationMinutes", "errorsDetected",
+        "wordsPracticed", "createdAt"
+      ]
+    },
+    "PlatformSettings": {
+      "title": "Global Platform Settings",
+      "description": "Admin-managed pricing plans, AI quotas, and feature flags.",
+      "type": "object",
+      "properties": {
+        "settingId": { "type": "string", "enum": ["global"] },
+        "monthlyPriceSar": { "type": "number" },
+        "yearlyPriceSar": { "type": "number" },
+        "trialDays": { "type": "number" },
+        "freeDailyAiLimit": { "type": "number" },
+        "premiumDailyAiLimit": { "type": "number" },
+        "monthlyBudgetCapSar": { "type": "number" },
+        "aiTutorEnabled": { "type": "boolean" },
+        "nonNativeTrackEnabled": { "type": "boolean" },
+        "teacherSpaceEnabled": { "type": "boolean" },
+        "subscriptionsEnabled": { "type": "boolean" },
+        "elevenLabsEnabled": { "type": "boolean" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "settingId", "monthlyPriceSar", "yearlyPriceSar", "trialDays",
+        "freeDailyAiLimit", "premiumDailyAiLimit", "monthlyBudgetCapSar",
+        "aiTutorEnabled", "nonNativeTrackEnabled", "teacherSpaceEnabled",
+        "subscriptionsEnabled", "elevenLabsEnabled", "updatedByUid", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/elevenlabs_clips/{clipId}": {
+      "schema": { "$ref": "#/entities/ElevenLabsClip" },
+      "description": "Saved ElevenLabs Arabic audio clip metadata indexed by deterministic content hash."
+    },
+    "/elevenlabs_clips/{clipId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/ElevenLabsAudioChunk" },
+      "description": "Base64-chunked MP3 payloads belonging to a parent ElevenLabs audio clip."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Private admin registry for managing platform settings and ElevenLabs cloud audio."
+    },
+    "/user_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles containing role, track preferences, and parental consent."
+    },
+    "/learner_progress/{userId}": {
+      "schema": { "$ref": "#/entities/LearnerProgress" },
+      "description": "Real learner progress, mastered vocabulary, difficult words, and weekly time metrics."
+    },
+    "/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Immutable per-activity learning logs for Parent and Learner analytics."
+    },
+    "/platform_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Global Admin-managed pricing, AI usage limits, and feature flags."
+    }
+  }
+}

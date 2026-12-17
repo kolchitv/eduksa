@@ -22,7 +22,7 @@ export interface SeoMetadata {
  */
 export function parseRouteFromLocation(): RouteState {
   if (typeof window === 'undefined') {
-    return { tab: 'home', grade: 'grade1' };
+    return { tab: 'units', grade: 'grade1' };
   }
 
   // Check for SPA fallback redirect from 404.html or ?p= query param
@@ -56,7 +56,7 @@ export function parseRouteFromLocation(): RouteState {
   const queryGrade = searchParams.get('grade') as GradeId | null;
   const queryTrack = searchParams.get('track') as 'all' | 'struggling' | 'short_text' | 'advanced' | null;
 
-  let tab: TabType = 'home';
+  let tab: TabType = 'units';
   let grade: GradeId = 'grade1';
   let readingTrack: 'all' | 'struggling' | 'short_text' | 'advanced' = 'all';
 
@@ -114,6 +114,14 @@ export function parseRouteFromLocation(): RouteState {
       grade = 'grade1';
     } else if (first === 'ai') {
       tab = 'ai';
+    } else if (first === 'non-native' || first === 'non_native' || first === 'cefr') {
+      tab = 'non_native';
+    } else if (first === 'teacher-space' || first === 'teacher_space' || first === 'teacher') {
+      tab = 'teacher_space';
+    } else if (first === 'parent-dashboard' || first === 'parent_dashboard' || first === 'parent') {
+      tab = 'parent_dashboard';
+    } else if (first === 'admin-dashboard' || first === 'admin_dashboard' || first === 'admin') {
+      tab = 'admin_dashboard';
     } else if (first === 'whiteboard') {
       tab = 'whiteboard';
     } else if (first === 'support-plans' || first === 'support_plans') {
@@ -161,7 +169,12 @@ function isValidTab(tab: string): tab is TabType {
     'reading_path',
     'spelling_champions',
     'grade1_workbook',
-    'learning_games'
+    'learning_games',
+    'songs',
+    'non_native',
+    'teacher_space',
+    'parent_dashboard',
+    'admin_dashboard'
   ];
   return validTabs.includes(tab as TabType);
 }
@@ -205,6 +218,16 @@ function getBaseUrlForRoute(tab: TabType, grade?: GradeId, readingTrack?: string
       return grade ? `/worksheets/${grade}` : '/worksheets';
     case 'achievements':
       return '/achievements';
+    case 'songs':
+      return '/songs';
+    case 'non_native':
+      return '/non-native';
+    case 'teacher_space':
+      return '/teacher-space';
+    case 'parent_dashboard':
+      return '/parent-dashboard';
+    case 'admin_dashboard':
+      return '/admin-dashboard';
     case 'units':
     default:
       return `/units/${grade || 'grade1'}`;
@@ -357,12 +380,52 @@ export function getSeoMetadata(state: RouteState): SeoMetadata {
 
     case 'ai':
       return {
-        title: 'المُعرب النحوي ومساعد المعلم الذكي | منصة لغتي التعليمية',
-        description: 'إعراب الجمل والآيات القرآنية تلقائياً مع تحليل الظواهر الإملائية والنحوية وفق المنهاج السعودي المعتمد.',
+        title: 'المعلم الذكي AI Arabic Tutor والمُعرب الفوري | منصة Arabicksa',
+        description: 'مدرس عربي ذكي مستوحى من Perfect Talk: الاستماع والترديد، المحادثة بالفصحى، القراءة الجهرية، تحليل الكلمات إلى مقاطع، الإملاء، والاختبار التشخيصي.',
         canonicalUrl,
-        ogTitle: 'المُعرب الذكي ومساعد المعلم لمنهاج لغتي',
-        ogDescription: 'أداة ذكية متطورة لإعراب الكلمات وضبط الجمل بالشكل وشرح القواعد اللغوية خطوة بخطوة.',
-        keywords: 'إعراب الجمل, المعرب الذكي, إعراب لغتي, مساعد معلم لغتي, قواعد النحو'
+        ogTitle: 'المعلم الذكي AI Arabic Tutor — Arabicksa',
+        ogDescription: 'أداة ذكية متطورة لإتقان القراءة والإملاء والنطق الفصيح وخطط الدعم الفردية.',
+        keywords: 'المعلم الذكي, تعليم العربية بالذكاء الاصطناعي, Arabicksa, ArabiaEasy Prof SAID'
+      };
+
+    case 'non_native':
+      return {
+        title: 'تعليم العربية للناطقين بغيرها (A0 - A1 - A2) | Arabicksa',
+        description: 'منهج متدرج لتعليم العربية للناطقين بغيرها وفق مستويات A0 وA1 وA2 مع الدعم الفرنسي والنطق التعليمي الفصيح.',
+        canonicalUrl,
+        ogTitle: 'العربية للناطقين بغيرها A0–A2 مع الدعم الفرنسي | Arabicksa',
+        ogDescription: 'حوارات تفاعلية ونطق فصيح وترجمة فرنسية تعليمية.',
+        keywords: 'العربية للناطقين بغيرها, A0, A1, A2, apprendre arabe, Arabicksa'
+      };
+
+    case 'teacher_space':
+      return {
+        title: 'فضاء المعلم - أوراق العمل والاختبارات وخطط الدعم | Arabicksa',
+        description: 'مساحة عمل متكاملة للمعلم: مولد أوراق العمل، الاختبارات، خطط الدعم الفردية، السبورة التفاعلية، واستوديو ElevenLabs.',
+        canonicalUrl,
+        ogTitle: 'فضاء المعلم — ArabiaEasy Prof SAID',
+        ogDescription: 'جميع أدوات التدريس والتقويم وخطط الدعم في مكان واحد.',
+        keywords: 'فضاء المعلم, أوراق عمل لغتي, اختبارات لغتي, خطط الدعم'
+      };
+
+    case 'parent_dashboard':
+      return {
+        title: 'لوحة تحكم ولي الأمر - متابعة تقدم المتعلم | Arabicksa',
+        description: 'تابع مدة التعلم اليومية، الحروف والكلمات المتقنة، صعوبات القراءة، نتائج الإملاء، والتطور الأسبوعي لطفلك.',
+        canonicalUrl,
+        ogTitle: 'لوحة تحكم ولي الأمر — Arabicksa',
+        ogDescription: 'تقارير حقيقية لتقدم الطفل مع موافقة ولي الأمر وحذف البيانات.',
+        keywords: 'لوحة تحكم ولي الأمر, متابعة القراءة, نتائج الإملاء'
+      };
+
+    case 'admin_dashboard':
+      return {
+        title: 'لوحة إدارة المنصة | Arabicksa',
+        description: 'إدارة المستخدمين والاشتراكات والأسعار واستهلاك Gemini AI وتفعيل الميزات.',
+        canonicalUrl,
+        ogTitle: 'لوحة إدارة منصة Arabicksa',
+        ogDescription: 'الإدارة المركزية ومراقبة تكاليف الذكاء الاصطناعي.',
+        keywords: 'إدارة المنصة, Arabicksa'
       };
 
     case 'whiteboard':

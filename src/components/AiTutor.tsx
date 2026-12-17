@@ -17,13 +17,18 @@ import { GradeId } from '../types/curriculum';
 import { GRADES_DATA } from '../data/curriculumData';
 import { audioManager } from '../utils/audio';
 import { shuffleQuestionOptions } from '../utils/shuffle';
+import { ElevenLabsTriggerButton } from './elevenlabs/ElevenLabsTriggerButton';
+import { FrenchBonjourPlayer } from './elevenlabs/FrenchBonjourPlayer';
+import { SmartArabicTutorStudio } from './tutor/SmartArabicTutorStudio';
+import { useAuthPlatform } from '../context/AuthPlatformContext';
 
 interface AiTutorProps {
   currentGrade: GradeId;
 }
 
 export const AiTutor: React.FC<AiTutorProps> = ({ currentGrade }) => {
-  const [activeMode, setActiveMode] = useState<'irab' | 'chat' | 'generator'>('irab');
+  const { getIdToken } = useAuthPlatform();
+  const [activeMode, setActiveMode] = useState<'smart_tutor' | 'irab' | 'chat' | 'generator'>('smart_tutor');
   
   // I'rab Analyzer State
   const [sentenceInput, setSentenceInput] = useState('يَقْرَأُ الطَّالِبُ كِتَابَ لُغَتِي بِنَشَاطٍ');
@@ -67,9 +72,13 @@ export const AiTutor: React.FC<AiTutorProps> = ({ currentGrade }) => {
     setAnalysisResult(null);
 
     try {
+      const token = await getIdToken();
       const res = await fetch('/api/ai/analyze-sentence', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           sentence: textToAnalyze,
           grade: GRADES_DATA[currentGrade]?.name || 'الابتدائي'
@@ -109,9 +118,13 @@ export const AiTutor: React.FC<AiTutorProps> = ({ currentGrade }) => {
     setChatLoading(true);
 
     try {
+      const token = await getIdToken();
       const res = await fetch('/api/ai/tutor-chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           message: userMsg,
           grade: GRADES_DATA[currentGrade]?.name || 'الابتدائي',
@@ -143,9 +156,13 @@ export const AiTutor: React.FC<AiTutorProps> = ({ currentGrade }) => {
     setGenQuestions([]);
 
     try {
+      const token = await getIdToken();
       const res = await fetch('/api/ai/generate-quiz', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           grade: GRADES_DATA[currentGrade]?.name || 'الابتدائي',
           topic: genTopic,
@@ -196,10 +213,18 @@ export const AiTutor: React.FC<AiTutorProps> = ({ currentGrade }) => {
           </div>
 
           {/* Mode Switcher */}
-          <div className="flex items-center gap-1.5 bg-slate-800/80 p-1.5 rounded-2xl border border-white/10">
+          <div className="flex flex-wrap items-center gap-1.5 bg-slate-800/80 p-1.5 rounded-2xl border border-white/10">
+            <button
+              onClick={() => setActiveMode('smart_tutor')}
+              className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                activeMode === 'smart_tutor' ? 'bg-amber-400 text-slate-950 shadow-sm' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              المعلم الذكي (11 نشاطاً)
+            </button>
             <button
               onClick={() => setActiveMode('irab')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 activeMode === 'irab' ? 'bg-emerald-500 text-white shadow-sm' : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -207,7 +232,7 @@ export const AiTutor: React.FC<AiTutorProps> = ({ currentGrade }) => {
             </button>
             <button
               onClick={() => setActiveMode('chat')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 activeMode === 'chat' ? 'bg-emerald-500 text-white shadow-sm' : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -215,7 +240,7 @@ export const AiTutor: React.FC<AiTutorProps> = ({ currentGrade }) => {
             </button>
             <button
               onClick={() => setActiveMode('generator')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 activeMode === 'generator' ? 'bg-emerald-500 text-white shadow-sm' : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -224,6 +249,16 @@ export const AiTutor: React.FC<AiTutorProps> = ({ currentGrade }) => {
           </div>
         </div>
       </div>
+
+      {/* French ElevenLabs Quick Speech Test ("Bonjour !") */}
+      <div className="mb-6">
+        <FrenchBonjourPlayer compact />
+      </div>
+
+      {/* MODE 0: PERFECT TALK SMART ARABIC TUTOR (11 INTERACTIVE ACTIVITIES) */}
+      {activeMode === 'smart_tutor' && (
+        <SmartArabicTutorStudio currentGrade={currentGrade} />
+      )}
 
       {/* MODE 1: I'RAB & SENTENCE ANALYZER */}
       {activeMode === 'irab' && (
@@ -282,20 +317,27 @@ export const AiTutor: React.FC<AiTutorProps> = ({ currentGrade }) => {
           {analysisResult && (
             <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
               {/* Diacritized Text Display */}
-              <div className="p-5 bg-gradient-to-r from-emerald-50 to-teal-50 rounded-2xl border border-emerald-200 flex items-center justify-between">
+              <div className="p-5 bg-gradient-to-r from-emerald-50 to-teal-50 rounded-2xl border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <span className="text-xs font-bold text-emerald-800 block mb-1">الجملة مضبوطة بالشكل التام:</span>
                   <p className="text-2xl sm:text-3xl font-amiri font-bold text-emerald-950">
                     {analysisResult.diacritized || sentenceInput}
                   </p>
                 </div>
-                <button
-                  onClick={() => audioManager.speakArabic(analysisResult.diacritized || sentenceInput)}
-                  className="p-3 rounded-2xl bg-white text-emerald-700 border border-emerald-200 shadow-xs hover:bg-emerald-100"
-                  title="استمع للنطق"
-                >
-                  <Volume2 className="w-5 h-5" />
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    onClick={() => audioManager.speakArabic(analysisResult.diacritized || sentenceInput)}
+                    className="p-3 rounded-2xl bg-white text-emerald-700 border border-emerald-200 shadow-xs hover:bg-emerald-100"
+                    title="استمع للنطق"
+                  >
+                    <Volume2 className="w-5 h-5" />
+                  </button>
+                  <ElevenLabsTriggerButton
+                    text={analysisResult.diacritized || sentenceInput}
+                    title={`إعراب: ${(analysisResult.diacritized || sentenceInput).slice(0, 45)}`}
+                    lessonTag={`ai-irab-${currentGrade}`}
+                  />
+                </div>
               </div>
 
               {/* I'rab Table */}
@@ -378,13 +420,31 @@ export const AiTutor: React.FC<AiTutorProps> = ({ currentGrade }) => {
                 </div>
 
                 <div
-                  className={`p-4 rounded-2xl text-xs sm:text-sm leading-relaxed ${
+                  className={`p-4 rounded-2xl text-xs sm:text-sm leading-relaxed space-y-2.5 ${
                     msg.sender === 'user'
                       ? 'bg-emerald-700 text-white font-medium'
                       : 'bg-slate-100 text-slate-900 border border-slate-200'
                   }`}
                 >
                   <p className="whitespace-pre-line">{msg.text}</p>
+                  {msg.sender === 'ai' && (
+                    <div className="pt-2 border-t border-slate-200/80 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => audioManager.speakArabic(msg.text)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer"
+                      >
+                        <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
+                        <span>استماع سريع</span>
+                      </button>
+                      <ElevenLabsTriggerButton
+                        text={msg.text}
+                        title={`رد المعلم الذكي #${mIdx + 1}`}
+                        lessonTag={`ai-tutor-chat-${currentGrade}`}
+                        compact
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -462,7 +522,15 @@ export const AiTutor: React.FC<AiTutorProps> = ({ currentGrade }) => {
             <div className="space-y-4 pt-4 border-t border-slate-100">
               {genQuestions.map((q, qIdx) => (
                 <div key={qIdx} className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
-                  <p className="text-sm font-bold font-amiri text-slate-900">{qIdx + 1}. {q.question}</p>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <p className="text-sm font-bold font-amiri text-slate-900 flex-1">{qIdx + 1}. {q.question}</p>
+                    <ElevenLabsTriggerButton
+                      text={q.explanation ? `${q.question} — ${q.explanation}` : q.question}
+                      title={`سؤال ذكي ${qIdx + 1}: ${genTopic}`}
+                      lessonTag={`ai-quiz-${currentGrade}`}
+                      compact
+                    />
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {q.options?.map((opt: string, optIdx: number) => (
                       <div

@@ -3,8 +3,27 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
+import { createElevenLabsRouter } from "./src/server/elevenlabsRoutes";
+import {
+  synthesizeArabicTeachingSpeech,
+  resolveEducationalArabicVoice,
+} from "./src/server/elevenlabsArabicTts";
+import { createPlatformRouter } from "./src/server/platformRoutes";
+import { createAiTutorRouter } from "./src/server/aiTutorRoutes";
+import { verifyFirebaseIdToken } from "./src/server/firebaseTokenVerifier";
+import { checkAndConsumeAiQuota, loadPlatformStore } from "./src/server/platformStore";
 
 dotenv.config();
+
+async function getOptionalUid(req: express.Request): Promise<string | null> {
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
+    const token = authHeader.slice(7).trim();
+    const verified = await verifyFirebaseIdToken(token);
+    if (verified?.emailVerified) return verified.uid;
+  }
+  return null;
+}
 
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -23,71 +42,91 @@ async function startServer() {
   const app = express();
   const PORT = 3000;
 
-  app.use(express.json());
+  app.set("trust proxy", 1);
+  app.use(express.json({ limit: "2mb" }));
+
+  // Never expose internal server persistence directory over HTTP
+  app.use((req, res, next) => {
+    if (req.path === "/.data" || req.path.startsWith("/.data/") || req.path.includes("/.data/")) {
+      return res.status(404).end();
+    }
+    next();
+  });
+
+  // Secure Server-Side ElevenLabs Arabic Speech API (Admin Protected)
+  app.use("/api/elevenlabs", createElevenLabsRouter());
+
+  // Platform Accounts, RBAC, Subscriptions, Cost Controls & Admin Routes
+  app.use("/api/platform", createPlatformRouter());
+
+  // Perfect Talk-Inspired Economical AI Arabic Tutor Routes
+  app.use("/api/tutor", createAiTutorRouter());
 
   // Health check
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok", service: "lughati-saudi-platform" });
   });
 
-  // Arabic Text-To-Speech (TTS) Proxy with in-memory caching
-  const ttsCache = new Map<string, Buffer>();
-  const MAX_TTS_CACHE_ITEMS = 600;
+  // Public non-sensitive info about active Arabic educational TTS voice
+  app.get("/api/tts/info", async (_req, res) => {
+    try {
+      const configured = Boolean(process.env.ELEVENLABS_API_KEY?.trim());
+      const voice = await resolveEducationalArabicVoice();
+      res.json({
+        provider: configured ? "elevenlabs" : "google-fallback",
+        configured,
+        voiceId: voice.voiceId,
+        voiceName: voice.voiceName,
+        source: voice.source,
+        modelId: voice.modelId,
+      });
+    } catch {
+      res.json({
+        provider: "google-fallback",
+        configured: false,
+        voiceId: "",
+        voiceName: "",
+        source: "builtin_educator",
+        modelId: "eleven_multilingual_v2",
+      });
+    }
+  });
 
+  // Arabic Educational Text-To-Speech (ElevenLabs Multilingual v2 + Server Cache + Graceful Fallback)
   app.get("/api/tts", async (req, res) => {
     try {
-      const rawText = typeof req.query.text === 'string' ? req.query.text.trim() : '';
+      const rawText = typeof req.query.text === "string" ? req.query.text.trim() : "";
       if (!rawText) {
         return res.status(400).json({ error: "Missing text query parameter" });
       }
 
-      // Limit length per request chunk
-      const cleanText = rawText.slice(0, 350);
-      const cacheKey = `ar_${cleanText}`;
+      const rateParam = typeof req.query.rate === "string" ? Number(req.query.rate) : NaN;
+      const requestedRate = Number.isFinite(rateParam) ? rateParam : 0.9;
 
-      // Return cached audio if present
-      if (ttsCache.has(cacheKey)) {
-        const cached = ttsCache.get(cacheKey)!;
-        res.setHeader("Content-Type", "audio/mpeg");
-        res.setHeader("Cache-Control", "public, max-age=604800, immutable");
-        res.setHeader("Content-Length", cached.length.toString());
-        return res.send(cached);
-      }
+      const forwarded = req.headers["x-forwarded-for"];
+      const clientIp =
+        typeof forwarded === "string" && forwarded.trim()
+          ? forwarded.split(",")[0].trim()
+          : req.ip || req.socket.remoteAddress || "unknown";
 
-      const googleTtsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=ar&client=tw-ob&q=${encodeURIComponent(cleanText)}`;
-      const response = await fetch(googleTtsUrl, {
-        headers: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-          "Referer": "https://translate.google.com/",
-          "Accept": "audio/mpeg,audio/*;q=0.9,*/*;q=0.8",
-        },
+      const result = await synthesizeArabicTeachingSpeech({
+        text: rawText,
+        rate: requestedRate,
+        clientIp,
       });
 
-      if (!response.ok) {
-        return res.status(response.status).json({ error: "TTS provider unavailable" });
-      }
-
-      const arrayBuf = await response.arrayBuffer();
-      const buffer = Buffer.from(arrayBuf);
-
-      if (buffer.length === 0) {
-        return res.status(502).json({ error: "Empty audio buffer received" });
-      }
-
-      // Evict oldest item if cache limit reached
-      if (ttsCache.size >= MAX_TTS_CACHE_ITEMS) {
-        const oldestKey = ttsCache.keys().next().value;
-        if (oldestKey) ttsCache.delete(oldestKey);
-      }
-      ttsCache.set(cacheKey, buffer);
-
       res.setHeader("Content-Type", "audio/mpeg");
-      res.setHeader("Cache-Control", "public, max-age=604800, immutable");
-      res.setHeader("Content-Length", buffer.length.toString());
-      return res.send(buffer);
+      res.setHeader("Cache-Control", "public, max-age=604800");
+      res.setHeader("Content-Length", result.buffer.length.toString());
+      res.setHeader("X-TTS-Provider", result.provider);
+      res.setHeader("X-TTS-Cache", result.cacheStatus);
+      res.setHeader("X-TTS-Model", result.modelId);
+      res.setHeader("X-TTS-Voice-Name", encodeURIComponent(result.voiceName));
+      res.setHeader("X-TTS-Applied-Speed", result.appliedServerSpeed.toString());
+      return res.send(result.buffer);
     } catch (err: any) {
-      console.error("TTS Proxy error:", err);
-      return res.status(500).json({ error: "Internal TTS server error", details: err?.message });
+      console.error("TTS Proxy error:", err instanceof Error ? err.message : "unknown");
+      return res.status(500).json({ error: "Internal TTS server error" });
     }
   });
 
@@ -95,6 +134,15 @@ async function startServer() {
   app.post("/api/ai/tutor-chat", async (req, res) => {
     try {
       const { message, grade, topic } = req.body;
+      const uid = await getOptionalUid(req);
+      const quota = checkAndConsumeAiQuota({ uid, estimatedTokens: 420 });
+      if (!quota.allowed) {
+        return res.json({
+          reply: quota.reasonAr || "تم الوصول إلى الحد الأقصى للاستخدام اليومي للمعلم الذكي.",
+          isFallback: true,
+          quotaExceeded: true,
+        });
+      }
       const ai = getGeminiClient();
 
       if (!ai) {
@@ -136,7 +184,9 @@ async function startServer() {
   app.post("/api/ai/analyze-sentence", async (req, res) => {
     try {
       const { sentence, grade } = req.body;
-      const ai = getGeminiClient();
+      const uid = await getOptionalUid(req);
+      const quota = checkAndConsumeAiQuota({ uid, estimatedTokens: 420 });
+      const ai = quota.allowed ? getGeminiClient() : null;
 
       if (!ai) {
         return res.json({
@@ -191,7 +241,9 @@ async function startServer() {
   app.post("/api/ai/generate-quiz", async (req, res) => {
     try {
       const { grade, topic, count = 3 } = req.body;
-      const ai = getGeminiClient();
+      const uid = await getOptionalUid(req);
+      const quota = checkAndConsumeAiQuota({ uid, estimatedTokens: 480 });
+      const ai = quota.allowed ? getGeminiClient() : null;
 
       if (!ai) {
         return res.json({
@@ -249,7 +301,9 @@ async function startServer() {
       const words = text.trim().split(/\s+/).filter(Boolean);
       const wordCount = words.length;
 
-      const ai = getGeminiClient();
+      const uid = await getOptionalUid(req);
+      const quota = checkAndConsumeAiQuota({ uid, estimatedTokens: 550 });
+      const ai = quota.allowed ? getGeminiClient() : null;
       if (!ai) {
         // Fallback heuristic analyzer if Gemini client not available
         let suggestedLevel = 1;

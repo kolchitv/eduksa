@@ -1,0 +1,410 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'saidkolchi@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHexHash(val) {
+      return val is string && val.size() >= 16 && val.size() <= 64 && val.matches('^[a-f0-9]{16,64}$');
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isBoundedNumberList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is number);
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation Blueprint for ElevenLabsClip
+    function isValidElevenLabsClip(data, clipId) {
+      return data.keys().hasAll([
+          'clipHash', 'normalizedTextKey', 'plainTextKey', 'text', 'title',
+          'voiceId', 'voiceName', 'modelId', 'presetId', 'mode',
+          'stability', 'similarityBoost', 'style', 'speed', 'useSpeakerBoost',
+          'charCount', 'estimatedCredits', 'chunkCount', 'byteLength', 'mimeType',
+          'lessonTag', 'isLessonActive', 'segmentIndex', 'parentGroupId',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'clipHash', 'normalizedTextKey', 'plainTextKey', 'text', 'title',
+          'voiceId', 'voiceName', 'modelId', 'presetId', 'mode',
+          'stability', 'similarityBoost', 'style', 'speed', 'useSpeakerBoost',
+          'charCount', 'estimatedCredits', 'chunkCount', 'byteLength', 'mimeType',
+          'lessonTag', 'isLessonActive', 'segmentIndex', 'parentGroupId',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidHexHash(data.clipHash)
+        && data.clipHash == clipId
+        && isValidHexHash(data.normalizedTextKey)
+        && isValidHexHash(data.plainTextKey)
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 5000
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && isValidId(data.voiceId)
+        && data.voiceName is string && data.voiceName.size() >= 1 && data.voiceName.size() <= 160
+        && data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 80 && data.modelId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.presetId is string && data.presetId.size() >= 1 && data.presetId.size() <= 60 && data.presetId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.mode in ['standard', 'phonics']
+        && data.stability is number && data.stability >= 0 && data.stability <= 1
+        && data.similarityBoost is number && data.similarityBoost >= 0 && data.similarityBoost <= 1
+        && data.style is number && data.style >= 0 && data.style <= 1
+        && data.speed is number && data.speed >= 0.7 && data.speed <= 1.2
+        && data.useSpeakerBoost is bool
+        && data.charCount is number && data.charCount >= 1 && data.charCount <= 5000
+        && data.estimatedCredits is number && data.estimatedCredits >= 0 && data.estimatedCredits <= 50000
+        && data.chunkCount is number && data.chunkCount >= 1 && data.chunkCount <= 40
+        && data.byteLength is number && data.byteLength >= 1 && data.byteLength <= 7000000
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 40 && data.mimeType == 'audio/mpeg'
+        && data.lessonTag is string && data.lessonTag.size() <= 120
+        && data.isLessonActive is bool
+        && data.segmentIndex is number && data.segmentIndex >= -1 && data.segmentIndex <= 100
+        && data.parentGroupId is string && data.parentGroupId.size() <= 64
+        && (data.parentGroupId == '' || isValidHexHash(data.parentGroupId))
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint for ElevenLabsAudioChunk
+    function isValidAudioChunk(data, clipId) {
+      return data.keys().hasAll(['clipId', 'index', 'data', 'createdByUid', 'createdAt'])
+        && data.keys().hasOnly(['clipId', 'index', 'data', 'createdByUid', 'createdAt'])
+        && isValidHexHash(data.clipId)
+        && data.clipId == clipId
+        && data.index is number && data.index >= 0 && data.index <= 40
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 250000
+        && isValidId(data.createdByUid)
+        && data.createdByUid == request.auth.uid
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    // Validation Blueprint for AdminRecord
+    function isValidAdminRecord(data, adminUid) {
+      return data.keys().hasAll(['uid', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'role', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == adminUid
+        && data.role == 'admin'
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    // Validation Blueprint for UserProfile
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'role', 'preferredTrack',
+          'cefrLevel', 'ageGroup', 'parentUid', 'parentalConsentGranted',
+          'retainAudioRecordings', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'role', 'preferredTrack',
+          'cefrLevel', 'ageGroup', 'parentUid', 'parentalConsentGranted',
+          'retainAudioRecordings', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.role in ['learner', 'parent', 'teacher', 'admin']
+        && data.preferredTrack in ['saudi', 'non_native', 'teacher']
+        && data.cefrLevel in ['A0', 'A1', 'A2']
+        && data.ageGroup in ['kg', 'early', 'upper', 'intermediate', 'adult']
+        && data.parentUid is string && data.parentUid.size() <= 128 && (data.parentUid == '' || isValidId(data.parentUid))
+        && data.parentalConsentGranted is bool
+        && data.retainAudioRecordings is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint for LearnerProgress
+    function isValidLearnerProgress(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'parentUid', 'learnerName', 'dailyMinutesToday', 'dailyDateKey',
+          'totalMinutes', 'totalSessions', 'stars', 'cefrLevel',
+          'masteredLetters', 'masteredWords', 'difficultWords', 'readingDifficulties',
+          'skillsNeedingSupport', 'acquiredSkills', 'dictationAverage', 'dictationCount',
+          'weeklyMinutes', 'recommendedActivities', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'parentUid', 'learnerName', 'dailyMinutesToday', 'dailyDateKey',
+          'totalMinutes', 'totalSessions', 'stars', 'cefrLevel',
+          'masteredLetters', 'masteredWords', 'difficultWords', 'readingDifficulties',
+          'skillsNeedingSupport', 'acquiredSkills', 'dictationAverage', 'dictationCount',
+          'weeklyMinutes', 'recommendedActivities', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.parentUid is string && data.parentUid.size() <= 128 && (data.parentUid == '' || isValidId(data.parentUid))
+        && data.learnerName is string && data.learnerName.size() >= 1 && data.learnerName.size() <= 120
+        && data.dailyMinutesToday is number && data.dailyMinutesToday >= 0 && data.dailyMinutesToday <= 1440
+        && data.dailyDateKey is string && data.dailyDateKey.size() >= 8 && data.dailyDateKey.size() <= 20
+        && data.totalMinutes is number && data.totalMinutes >= 0 && data.totalMinutes <= 1000000
+        && data.totalSessions is number && data.totalSessions >= 0 && data.totalSessions <= 1000000
+        && data.stars is number && data.stars >= 0 && data.stars <= 1000000
+        && data.cefrLevel in ['A0', 'A1', 'A2']
+        && isBoundedStringList(data.masteredLetters, 50)
+        && isBoundedStringList(data.masteredWords, 200)
+        && isBoundedStringList(data.difficultWords, 200)
+        && isBoundedStringList(data.readingDifficulties, 50)
+        && isBoundedStringList(data.skillsNeedingSupport, 50)
+        && isBoundedStringList(data.acquiredSkills, 100)
+        && data.dictationAverage is number && data.dictationAverage >= 0 && data.dictationAverage <= 100
+        && data.dictationCount is number && data.dictationCount >= 0 && data.dictationCount <= 100000
+        && isBoundedNumberList(data.weeklyMinutes, 7)
+        && isBoundedStringList(data.recommendedActivities, 20)
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint for ActivityLog
+    function isValidActivityLog(data, logId) {
+      return data.keys().hasAll([
+          'logId', 'uid', 'parentUid', 'activityType', 'track',
+          'title', 'score', 'durationMinutes', 'errorsDetected',
+          'wordsPracticed', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'logId', 'uid', 'parentUid', 'activityType', 'track',
+          'title', 'score', 'durationMinutes', 'errorsDetected',
+          'wordsPracticed', 'createdAt'
+        ])
+        && isValidId(data.logId)
+        && data.logId == logId
+        && isValidId(data.uid)
+        && data.parentUid is string && data.parentUid.size() <= 128 && (data.parentUid == '' || isValidId(data.parentUid))
+        && data.activityType in ['shadowing', 'conversation', 'reading_aloud', 'phonics', 'fluency', 'dictation', 'diagnostic', 'quiz', 'curriculum']
+        && data.track in ['saudi', 'non_native', 'teacher']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.score is number && data.score >= 0 && data.score <= 100
+        && data.durationMinutes is number && data.durationMinutes >= 0 && data.durationMinutes <= 600
+        && isBoundedStringList(data.errorsDetected, 30)
+        && isBoundedStringList(data.wordsPracticed, 50)
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint for PlatformSettings
+    function isValidPlatformSettings(data) {
+      return data.keys().hasAll([
+          'settingId', 'monthlyPriceSar', 'yearlyPriceSar', 'trialDays',
+          'freeDailyAiLimit', 'premiumDailyAiLimit', 'monthlyBudgetCapSar',
+          'aiTutorEnabled', 'nonNativeTrackEnabled', 'teacherSpaceEnabled',
+          'subscriptionsEnabled', 'elevenLabsEnabled', 'updatedByUid', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'settingId', 'monthlyPriceSar', 'yearlyPriceSar', 'trialDays',
+          'freeDailyAiLimit', 'premiumDailyAiLimit', 'monthlyBudgetCapSar',
+          'aiTutorEnabled', 'nonNativeTrackEnabled', 'teacherSpaceEnabled',
+          'subscriptionsEnabled', 'elevenLabsEnabled', 'updatedByUid', 'updatedAt'
+        ])
+        && data.settingId == 'global'
+        && data.monthlyPriceSar is number && data.monthlyPriceSar >= 0 && data.monthlyPriceSar <= 1000
+        && data.yearlyPriceSar is number && data.yearlyPriceSar >= 0 && data.yearlyPriceSar <= 5000
+        && data.trialDays is number && data.trialDays >= 0 && data.trialDays <= 90
+        && data.freeDailyAiLimit is number && data.freeDailyAiLimit >= 0 && data.freeDailyAiLimit <= 1000
+        && data.premiumDailyAiLimit is number && data.premiumDailyAiLimit >= 0 && data.premiumDailyAiLimit <= 10000
+        && data.monthlyBudgetCapSar is number && data.monthlyBudgetCapSar >= 0 && data.monthlyBudgetCapSar <= 100000
+        && data.aiTutorEnabled is bool
+        && data.nonNativeTrackEnabled is bool
+        && data.teacherSpaceEnabled is bool
+        && data.subscriptionsEnabled is bool
+        && data.elevenLabsEnabled is bool
+        && isValidId(data.updatedByUid)
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection: ElevenLabs Saved Audio Clips
+    match /elevenlabs_clips/{clipId} {
+      allow get: if isValidId(clipId);
+      allow list: if resource.data.isLessonActive == true || isBootstrappedAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(clipId)
+        && isValidElevenLabsClip(incoming(), clipId)
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && isValidId(clipId)
+        && isValidElevenLabsClip(incoming(), clipId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'lessonTag', 'isLessonActive', 'updatedAt'])
+        && incoming().clipHash == existing().clipHash
+        && incoming().normalizedTextKey == existing().normalizedTextKey
+        && incoming().plainTextKey == existing().plainTextKey
+        && incoming().text == existing().text
+        && incoming().voiceId == existing().voiceId
+        && incoming().modelId == existing().modelId
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow delete: if isSignedIn()
+        && isValidId(clipId)
+        && isAdmin();
+
+      match /chunks/{chunkId} {
+        allow get: if isValidId(clipId) && isValidId(chunkId);
+        allow list: if isValidId(clipId) && resource.data.clipId == clipId;
+
+        allow create: if isSignedIn()
+          && isValidId(clipId)
+          && isValidId(chunkId)
+          && isValidAudioChunk(incoming(), clipId)
+          && isAdmin()
+          && existsAfter(/databases/$(database)/documents/elevenlabs_clips/$(clipId));
+
+        allow update: if false;
+
+        allow delete: if isSignedIn()
+          && isValidId(clipId)
+          && isValidId(chunkId)
+          && isAdmin();
+      }
+    }
+
+    // Collection: Private Admin Registry
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isBootstrappedAdmin() || isOwner(adminUid));
+      allow list: if isBootstrappedAdmin();
+      allow create: if isBootstrappedAdmin() && isValidId(adminUid) && isValidAdminRecord(incoming(), adminUid);
+      allow update: if false;
+      allow delete: if isBootstrappedAdmin() && isValidId(adminUid);
+    }
+
+    // Collection: User Profiles (PII Isolated)
+    match /user_profiles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming(), userId)
+        && (incoming().role in ['learner', 'parent', 'teacher'] || isBootstrappedAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'preferredTrack', 'cefrLevel', 'ageGroup',
+              'parentUid', 'parentalConsentGranted', 'retainAudioRecordings', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // Collection: Learner Progress
+    match /learner_progress/{userId} {
+      allow get: if isValidId(userId) && (
+        isOwner(userId) || isAdmin() || (isVerifiedUser() && resource.data.parentUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.parentUid == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidLearnerProgress(incoming(), userId)
+        && (userId == request.auth.uid || incoming().parentUid == request.auth.uid || isAdmin())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidLearnerProgress(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          isOwner(userId) ||
+          existing().parentUid == request.auth.uid
+        );
+
+      allow delete: if isValidId(userId) && (
+        isOwner(userId) || isAdmin() || (isVerifiedUser() && existing().parentUid == request.auth.uid)
+      );
+    }
+
+    // Collection: Immutable Activity Logs
+    match /activity_logs/{logId} {
+      allow get: if isValidId(logId) && (
+        isAdmin() || (isVerifiedUser() && (resource.data.uid == request.auth.uid || resource.data.parentUid == request.auth.uid))
+      );
+      allow list: if isAdmin() || (isVerifiedUser() && (resource.data.uid == request.auth.uid || resource.data.parentUid == request.auth.uid));
+
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidActivityLog(incoming(), logId)
+        && (incoming().uid == request.auth.uid || incoming().parentUid == request.auth.uid || isAdmin())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isValidId(logId) && (
+        isAdmin() || (isVerifiedUser() && (existing().uid == request.auth.uid || existing().parentUid == request.auth.uid))
+      );
+    }
+
+    // Collection: Global Platform Settings
+    match /platform_settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'global';
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'global'
+        && isValidPlatformSettings(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}
