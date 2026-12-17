@@ -188,11 +188,11 @@ export const SubscriptionPlansModal: React.FC<SubscriptionPlansModalProps> = ({ 
                 <ul className="space-y-2 text-xs text-slate-700">
                   <li className="flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>جميع المناهج السعودية وألعاب التأسيس الأساسية</span>
+                    <span>تصفح جميع المناهج السعودية والأنشطة الأساسية</span>
                   </li>
                   <li className="flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>الأنشطة المحلية (التحليل الصوتي، الإملاء، الطلاقة) بلا حدود</span>
+                    <span>الاختبار التشخيصي الأولي (٩ محاور) وأول ٤ محطات في برنامج «طلاقة»</span>
                   </li>
                   <li className="flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -221,15 +221,15 @@ export const SubscriptionPlansModal: React.FC<SubscriptionPlansModalProps> = ({ 
                 <ul className="space-y-2 text-xs text-slate-700">
                   <li className="flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>{platformSettings.premiumDailyAiLimit} جلسة يومية للمعلم الذكي</span>
+                    <span>مسار «طلاقة» الشخصي بجميع تدريباته الـ ١٥ وعيادة القراءة الذكية</span>
                   </li>
                   <li className="flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>خطط الدعم الفردية المخصصة وتقارير ولي الأمر</span>
+                    <span>{platformSettings.premiumDailyAiLimit} جلسة يومية للتحليل الصوتي والمعلم الذكي</span>
                   </li>
                   <li className="flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>تجربة مجانية {platformSettings.trialDays} أيام دون خصم تلقائي</span>
+                    <span>تقارير المتابعة القابلة للطباعة وتجربة مجانية {platformSettings.trialDays} أيام</span>
                   </li>
                 </ul>
               </div>
@@ -260,11 +260,11 @@ export const SubscriptionPlansModal: React.FC<SubscriptionPlansModalProps> = ({ 
                 <ul className="space-y-2 text-xs text-slate-700">
                   <li className="flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span>كامل مزايا Premium لمدة ١٢ شهراً</span>
+                    <span>كامل برنامج «طلاقة» (١٥ نشاطاً + العيادة + التقارير) لمدة ١٢ شهراً</span>
                   </li>
                   <li className="flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span>مسار الناطقين بغيرها A0–A2 مع الدعم الفرنسي</span>
+                    <span>مسار الناطقين بغيرها A0–A2 مع الدعم الفرنسي والمعلم الذكي</span>
                   </li>
                   <li className="flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0" />

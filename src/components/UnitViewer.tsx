@@ -20,7 +20,14 @@ import {
   Star,
   Target,
   Layers,
-  Trophy
+  Trophy,
+  Bot,
+  Ear,
+  Mic,
+  Gamepad2,
+  Stethoscope,
+  RefreshCw,
+  Crown
 } from 'lucide-react';
 import { GradeCurriculum, Lesson, Unit } from '../types/curriculum';
 import { audioManager } from '../utils/audio';
@@ -32,6 +39,16 @@ import { Grade1Unit1Activity2 } from './Grade1Unit1Activity2';
 import { Grade1Unit1ActivitiesHub, Unit1ActivityId } from './Grade1Unit1ActivitiesHub';
 import { Grade1Unit1VisualReviewCard } from './Grade1Unit1VisualReviewCard';
 import { GRADE1_SUPPORT_DRIVE_URL } from '../data/grade1SupportPlansData';
+import { useAuthPlatform } from '../context/AuthPlatformContext';
+import {
+  LessonSmartPathwayModal,
+  SmartPathwayTabId,
+} from './lesson/LessonSmartPathwayModal';
+import {
+  getAutoReviewItems,
+  LessonProgressRecord,
+  loadLessonProgressMap,
+} from '../utils/lessonSmartEngine';
 
 interface UnitViewerProps {
   curriculum: GradeCurriculum;
@@ -42,6 +59,7 @@ interface UnitViewerProps {
   onOpenSummaries?: () => void;
   onOpenSpellingChampions?: () => void;
   onOpenExams?: () => void;
+  onOpenTalaqahForLesson?: (unitId: string, lessonId: string) => void;
 }
 
 export const UnitViewer: React.FC<UnitViewerProps> = ({
@@ -52,7 +70,8 @@ export const UnitViewer: React.FC<UnitViewerProps> = ({
   onOpenReadingPathway: _onOpenReadingPathway,
   onOpenSummaries,
   onOpenSpellingChampions,
-  onOpenExams
+  onOpenExams,
+  onOpenTalaqahForLesson
 }) => {
   const [selectedUnitIdx, setSelectedUnitIdx] = useState(0);
   const [selectedLessonIdx, setSelectedLessonIdx] = useState(0);
@@ -114,6 +133,29 @@ export const UnitViewer: React.FC<UnitViewerProps> = ({
 
   const isGrade1Unit1 = curriculum.id === 'grade1' && selectedUnitIdx === 0;
   const isIntermediate = curriculum.id.startsWith('intermediate');
+
+  const { progress, entitlement, openPricingModal } = useAuthPlatform();
+  const [smartPathwayOpen, setSmartPathwayOpen] = useState(false);
+  const [smartPathwayInitialTab, setSmartPathwayInitialTab] = useState<SmartPathwayTabId>('tutor');
+  const [lessonProgressMap, setLessonProgressMap] = useState<Record<string, LessonProgressRecord>>(() =>
+    loadLessonProgressMap()
+  );
+
+  const openSmartPathway = (tab: SmartPathwayTabId = 'tutor') => {
+    audioManager.play('click');
+    setSmartPathwayInitialTab(tab);
+    setSmartPathwayOpen(true);
+  };
+
+  const currentLessonAutoReview = useMemo(() => {
+    if (!currentLesson) return { reviewWords: [], reviewSkills: [] };
+    return getAutoReviewItems(
+      currentLesson,
+      progress.difficultWords,
+      progress.skillsNeedingSupport,
+      lessonProgressMap
+    );
+  }, [currentLesson, progress.difficultWords, progress.skillsNeedingSupport, lessonProgressMap]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
@@ -518,9 +560,16 @@ export const UnitViewer: React.FC<UnitViewerProps> = ({
                       </div>
                       <div>
                         <p className="text-xs font-bold line-clamp-1">{lesson.title}</p>
-                        <span className="text-[10px] text-slate-400">
-                          {lesson.type === 'poem' ? 'نشيد وقصيدة' : 'نص قراءة واستماع'}
-                        </span>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <span className="text-[10px] text-slate-400">
+                            {lesson.type === 'poem' ? 'نشيد وقصيدة' : 'نص قراءة واستماع'}
+                          </span>
+                          {lessonProgressMap[lesson.id]?.completedSteps?.length > 0 && (
+                            <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800 font-black">
+                              {Math.round((lessonProgressMap[lesson.id].completedSteps.length / 7) * 100)}٪ ذكي
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
 
@@ -621,18 +670,134 @@ export const UnitViewer: React.FC<UnitViewerProps> = ({
                   </h3>
                 </div>
 
-                {isGrade1Unit1 && (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {onOpenTalaqahForLesson && currentUnit && (
+                    <button
+                      id="lesson-open-talaqah-btn"
+                      type="button"
+                      onClick={() => {
+                        audioManager.play('click');
+                        onOpenTalaqahForLesson(currentUnit.id, currentLesson.id);
+                      }}
+                      className="px-4 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition-all flex items-center gap-1.5 shadow-md cursor-pointer active:scale-95"
+                    >
+                      <Sparkles className="w-4 h-4 text-emerald-900" />
+                      <span>برنامج «طلاقة» لهذا الدرس</span>
+                    </button>
+                  )}
+
                   <button
-                    onClick={() => {
-                      setUnitSection('activities');
-                      setSelectedActivityId('hub');
-                      audioManager.play('click');
-                    }}
-                    className="px-4 py-2 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs transition-all flex items-center gap-2 shadow-sm shrink-0"
+                    id="lesson-smart-tutor-btn"
+                    type="button"
+                    onClick={() => openSmartPathway('tutor')}
+                    className="px-4 py-2.5 rounded-2xl bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 hover:from-emerald-800 hover:to-slate-950 text-white font-black text-xs transition-all flex items-center gap-2 shadow-md cursor-pointer active:scale-95"
                   >
-                    <Layers className="w-4 h-4" />
-                    <span>فَتْحُ قِسْمِ الأَنْشِطَةِ 🎯</span>
+                    <Bot className="w-4 h-4 text-amber-300" />
+                    <span>معلمي الذكي</span>
+                    <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black">
+                      صوت فصيح + AI
+                    </span>
                   </button>
+
+                  {isGrade1Unit1 && (
+                    <button
+                      onClick={() => {
+                        setUnitSection('activities');
+                        setSelectedActivityId('hub');
+                        audioManager.play('click');
+                      }}
+                      className="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs transition-all flex items-center gap-2 shadow-sm shrink-0"
+                    >
+                      <Layers className="w-4 h-4" />
+                      <span>فَتْحُ قِسْمِ الأَنْشِطَةِ 🎯</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Smart Interactive Lesson Pathway Strip (Grade 1 Pilot Highlight + All Lessons) */}
+              <div className="my-5 p-4 rounded-3xl bg-gradient-to-l from-emerald-950 via-teal-900 to-slate-900 text-white border border-emerald-500/40 shadow-lg space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">
+                      {curriculum.id === 'grade1' ? 'النموذج التجريبي التفاعلي • الصف الأول' : 'مسار الدرس الذكي'}
+                    </span>
+                    <h4 className="text-xs sm:text-sm font-black font-alexandria text-white">
+                      محطات التعلم التفاعلي لهذا الدرس (مرتبطة بالمنهاج السعودي)
+                    </h4>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-bold text-emerald-200">
+                      الإنجاز: {Math.round(((lessonProgressMap[currentLesson.id]?.completedSteps.length || 0) / 7) * 100)}٪
+                    </span>
+                    <button
+                      type="button"
+                      onClick={openPricingModal}
+                      className="px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-[10px] font-bold text-amber-200 flex items-center gap-1 cursor-pointer"
+                    >
+                      <Crown className="w-3 h-3" />
+                      <span>
+                        {entitlement.isPremiumActive
+                          ? 'اشتراك مميز'
+                          : `مجاني (${entitlement.dailyAiRemaining} AI) • 5 ر.س/شهر`}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                  {[
+                    { id: 'tutor' as SmartPathwayTabId, label: 'معلمي الذكي', icon: Bot },
+                    { id: 'shadowing' as SmartPathwayTabId, label: 'ترديد Shadowing', icon: Ear },
+                    { id: 'recording' as SmartPathwayTabId, label: 'تسجيل وتحليل القراءة', icon: Mic },
+                    { id: 'phonics' as SmartPathwayTabId, label: 'الوعي والمقاطع', icon: Layers },
+                    { id: 'fluency_dictation' as SmartPathwayTabId, label: 'الطلاقة والإملاء', icon: BookOpen },
+                    { id: 'games' as SmartPathwayTabId, label: 'ألعاب الدرس', icon: Gamepad2 },
+                    { id: 'diagnostic' as SmartPathwayTabId, label: 'التقويم والدعم', icon: Stethoscope },
+                  ].map((station) => {
+                    const Icon = station.icon;
+                    const done = lessonProgressMap[currentLesson.id]?.completedSteps.includes(station.id);
+                    return (
+                      <button
+                        key={station.id}
+                        type="button"
+                        onClick={() => openSmartPathway(station.id)}
+                        className={`p-2.5 rounded-2xl text-right border transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
+                          done
+                            ? 'bg-emerald-500/25 border-emerald-300 text-white'
+                            : 'bg-white/10 hover:bg-white/20 border-white/15 text-slate-100'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <Icon className="w-4 h-4 text-amber-300 shrink-0" />
+                          {done && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />}
+                        </div>
+                        <span className="text-[11px] font-bold leading-tight">{station.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Automatic Weak-Skill Review Alert */}
+                {(currentLessonAutoReview.reviewWords.length > 0 ||
+                  currentLessonAutoReview.reviewSkills.length > 0) && (
+                  <div className="p-2.5 rounded-2xl bg-amber-400/15 border border-amber-300/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 text-amber-100">
+                      <RefreshCw className="w-4 h-4 text-amber-300 shrink-0" />
+                      <span>
+                        <strong>مراجعة تلقائية مقترحة:</strong> لديك{' '}
+                        {currentLessonAutoReview.reviewWords.length} كلمة و
+                        {currentLessonAutoReview.reviewSkills.length} مهارة تحتاج تثبيتاً قبل المتابعة.
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openSmartPathway('diagnostic')}
+                      className="px-3 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] cursor-pointer shrink-0"
+                    >
+                      بدء المراجعة التلقائية
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -1224,6 +1389,18 @@ export const UnitViewer: React.FC<UnitViewerProps> = ({
             </a>
           </div>
         </div>
+      )}
+      {/* Lesson Smart Pathway Interactive Modal */}
+      {currentUnit && currentLesson && (
+        <LessonSmartPathwayModal
+          isOpen={smartPathwayOpen}
+          onClose={() => setSmartPathwayOpen(false)}
+          initialTab={smartPathwayInitialTab}
+          curriculum={curriculum}
+          unit={currentUnit}
+          lesson={currentLesson}
+          onLessonProgressUpdated={setLessonProgressMap}
+        />
       )}
     </div>
   );

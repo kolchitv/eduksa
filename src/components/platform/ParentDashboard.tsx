@@ -107,6 +107,13 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({ onNavigateTab 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => onNavigateTab('talaqah')}
+            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs cursor-pointer"
+          >
+            فتح برنامج «طلاقة» وتقريره القابل للطباعة
+          </button>
+          <button
+            type="button"
             onClick={() => onNavigateTab('ai')}
             className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs cursor-pointer"
           >

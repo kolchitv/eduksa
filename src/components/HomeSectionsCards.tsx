@@ -68,6 +68,18 @@ export const HomeSectionsCards: React.FC<HomeSectionsCardsProps> = ({
       bgGlow: 'hover:bg-blue-50/20'
     },
     {
+      id: 'talaqah',
+      title: 'برنامج «طلاقة» للقراءة',
+      subtitle: 'من الحرف إلى الكلمة، ومن الكلمة إلى النص',
+      badge: '١٥ نشاطاً',
+      icon: Sparkles,
+      accentBorderColor: 'border-b-emerald-700',
+      iconBgColor: 'bg-emerald-50',
+      iconTextColor: 'text-emerald-700',
+      hoverBorderColor: 'hover:border-emerald-400',
+      bgGlow: 'hover:bg-emerald-50/20'
+    },
+    {
       id: 'reading_path',
       title: 'مسار القراءة',
       subtitle: 'الفهم والطلاقة القرائية',

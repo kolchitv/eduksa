@@ -324,7 +324,12 @@ export const AuthPlatformProvider: React.FC<{ children: React.ReactNode }> = ({ 
       const nextProgress = await recordActivityAndProgress(
         auth.currentUser.uid,
         entry,
-        progress
+        progress,
+        {
+          parentUid: profile?.parentUid || '',
+          learnerName: profile?.displayName || auth.currentUser.displayName || 'متعلم Arabicksa',
+          cefrLevel: profile?.cefrLevel || 'A1',
+        }
       );
       setProgress(nextProgress);
       const updatedLogs = await fetchRecentActivityLogs(auth.currentUser.uid, 25);

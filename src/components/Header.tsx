@@ -41,6 +41,7 @@ export type TabType =
   | 'foundation'
   | 'kg'
   | 'quiz'
+  | 'exams'
   | 'ai'
   | 'worksheets'
   | 'achievements'
@@ -48,6 +49,7 @@ export type TabType =
   | 'support_plans'
   | 'whiteboard'
   | 'reading_path'
+  | 'talaqah'
   | 'spelling_champions'
   | 'grade1_workbook'
   | 'learning_games'
@@ -509,6 +511,23 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
 
               <button
+                id="nav-tab-talaqah"
+                type="button"
+                onClick={() => onChangeTab('talaqah')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                  activeTab === 'talaqah'
+                    ? 'bg-gradient-to-r from-emerald-800 to-teal-700 text-white shadow-md ring-2 ring-amber-300'
+                    : 'text-emerald-950 bg-amber-50 hover:bg-amber-100 border border-amber-300 shadow-2xs'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                <span>برنامج طلاقة</span>
+                <span className="bg-emerald-700 text-white text-[9px] px-1.5 py-0.2 rounded-full font-black">
+                  ١٥ نشاطاً
+                </span>
+              </button>
+
+              <button
                 id="nav-tab-books"
                 type="button"
                 onClick={() => onChangeTab('books')}
@@ -895,6 +914,27 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 <BookOpen className="w-4 h-4 text-emerald-600" />
                 <span>الوحدات والدروس</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeTab('talaqah');
+                  setIsMobileMenuOpen(false);
+                }}
+                className={`w-full flex items-center justify-between p-2.5 rounded-xl text-sm font-black ${
+                  activeTab === 'talaqah'
+                    ? 'bg-emerald-700 text-white'
+                    : 'text-emerald-950 bg-amber-50 border border-amber-300'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-amber-500" />
+                  <span>برنامج «طلاقة» للقراءة</span>
+                </div>
+                <span className="text-[10px] bg-emerald-700 text-white px-2 py-0.5 rounded-full">
+                  ١٥ نشاطاً
+                </span>
               </button>
 
               <button

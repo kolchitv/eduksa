@@ -18,13 +18,13 @@
   "users": {},
   "aiMetrics": {
     "todayDateKey": "2026-12-17",
-    "todayRequests": 0,
+    "todayRequests": 2,
     "monthKey": "2026-12",
-    "monthRequests": 0,
-    "totalRequests": 0,
-    "totalTokensEstimated": 0,
-    "estimatedCostSar": 0,
-    "localZeroCostCalls": 1
+    "monthRequests": 2,
+    "totalRequests": 2,
+    "totalTokensEstimated": 1000,
+    "estimatedCostSar": 0.0015,
+    "localZeroCostCalls": 2
   },
   "paymentsLedger": []
 }

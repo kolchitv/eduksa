@@ -82,6 +82,9 @@ export function parseRouteFromLocation(): RouteState {
       if (second && GRADES_DATA[second as GradeId]) {
         grade = second as GradeId;
       }
+    } else if (first === 'talaqah' || first === 'fluency') {
+      tab = 'talaqah';
+      if (second && GRADES_DATA[second as GradeId]) grade = second as GradeId;
     } else if (first === 'reading-path' || first === 'reading_path' || first === 'reading') {
       tab = 'reading_path';
       if (second && ['all', 'struggling', 'short_text', 'advanced'].includes(second)) {
@@ -167,6 +170,7 @@ function isValidTab(tab: string): tab is TabType {
     'support_plans',
     'whiteboard',
     'reading_path',
+    'talaqah',
     'spelling_champions',
     'grade1_workbook',
     'learning_games',
@@ -194,6 +198,8 @@ function getBaseUrlForRoute(tab: TabType, grade?: GradeId, readingTrack?: string
       return grade && grade.startsWith('intermediate') ? `/summaries/${grade}` : '/summaries';
     case 'reading_path':
       return readingTrack && readingTrack !== 'all' ? `/reading-path/${readingTrack}` : '/reading-path';
+    case 'talaqah':
+      return grade ? `/talaqah/${grade}` : '/talaqah';
     case 'support_plans':
       return '/support-plans';
     case 'foundation':
@@ -287,6 +293,16 @@ export function getSeoMetadata(state: RouteState): SeoMetadata {
         keywords: 'الانطلاق في القراءة, طلاقة القراءة, علاج التعثر القرائي, نصوص لغتي, فهم المقروء'
       };
     }
+
+    case 'talaqah':
+      return {
+        title: `برنامج «طلاقة» لتنمية الطلاقة القرائية - ${gradeData.name} | Arabicksa`,
+        description: 'من الحرف إلى الكلمة، ومن الكلمة إلى النص — برنامج طلاقة المرتبط بالمنهاج السعودي: ١٥ نشاطاً تفاعلياً، اختبار تشخيصي بـ ٩ محاور، عيادة القراءة الذكية، وتقرير ولي الأمر.',
+        canonicalUrl,
+        ogTitle: `برنامج «طلاقة» — من الحرف إلى الكلمة، ومن الكلمة إلى النص`,
+        ogDescription: 'تنمية الطلاقة القرائية في لغتي وفق التدرج البيداغوجي السعودي (ArabiaEasy Prof SAID).',
+        keywords: 'طلاقة, برنامج طلاقة, الطلاقة القرائية, لغتي الصف الأول, المنهاج السعودي, عيادة القراءة'
+      };
 
     case 'learning_games':
       return {

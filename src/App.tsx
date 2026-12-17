@@ -8,6 +8,7 @@ import { LearningGamesHub } from './components/games/LearningGamesHub';
 import { KgStudio } from './components/KgStudio';
 import { UnitViewer } from './components/UnitViewer';
 import { QuizHub } from './components/QuizHub';
+import { ExamsHub } from './components/ExamsHub';
 import { AiTutor } from './components/AiTutor';
 import { WorksheetGenerator } from './components/WorksheetGenerator';
 import { VisualDictionary } from './components/VisualDictionary';
@@ -19,6 +20,7 @@ import { AppInstallAndTelegramModal } from './components/AppInstallAndTelegramMo
 import { Grade1SupportPlans } from './components/Grade1SupportPlans';
 import { InteractiveWhiteboard } from './components/whiteboard/InteractiveWhiteboard';
 import { ReadingPathwayStudio } from './components/readingPath/ReadingPathwayStudio';
+import { TalaqahStudio } from './components/talaqah/TalaqahStudio';
 import { SummariesStudio } from './components/SummariesStudio';
 import { SpellingChampionsStudio } from './components/SpellingChampionsStudio';
 import { Grade1WrittenWorksheetStudio } from './components/Grade1WrittenWorksheetStudio';
@@ -81,6 +83,7 @@ function AppContent() {
   const [isInstallModalOpen, setIsInstallModalOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedReadingTrack, setSelectedReadingTrack] = useState<'all' | 'struggling' | 'short_text' | 'advanced'>(initialRoute.readingTrack || 'all');
+  const [talaqahContext, setTalaqahContext] = useState<{ unitId?: string; lessonId?: string }>({});
   const [copiedLinkToast, setCopiedLinkToast] = useState<boolean>(false);
 
   // Dedicated URL Synchronization & Dynamic SEO Metadata
@@ -183,7 +186,9 @@ function AppContent() {
       setActiveTab('units');
     } else if (query.includes('ثالث متوسط') || query.includes('متوسط 3') || query.includes('م3')) {
       setActiveTab('summaries');
-    } else if (query.includes('انطلاق') || query.includes('قراءة') || query.includes('مسار') || query.includes('متعثر') || query.includes('طلاقة') || query.includes('نصوص') || query.includes('نص')) {
+    } else if (query.includes('طلاقة')) {
+      setActiveTab('talaqah');
+    } else if (query.includes('انطلاق') || query.includes('قراءة') || query.includes('مسار') || query.includes('متعثر') || query.includes('نصوص') || query.includes('نص')) {
       handleOpenReadingPathway('all');
     } else if (query.includes('سبورة') || query.includes('رسم') || query.includes('whiteboard') || query.includes('لوحة')) {
       setActiveTab('whiteboard');
@@ -269,6 +274,7 @@ function AppContent() {
           setCurrentGrade('grade1');
           setActiveTab('grade1_workbook');
         }}
+        onOpenExams={() => setActiveTab('exams')}
       />
 
       {/* Main View Router */}
@@ -284,6 +290,33 @@ function AppContent() {
             onOpenReadingPathway={handleOpenReadingPathway}
             onOpenSummaries={() => setActiveTab('summaries')}
             onOpenSpellingChampions={() => setActiveTab('spelling_champions')}
+            onOpenExams={() => setActiveTab('exams')}
+            onOpenTalaqahForLesson={(unitId, lessonId) => {
+              setTalaqahContext({ unitId, lessonId });
+              setActiveTab('talaqah');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
+        {activeTab === 'talaqah' && (
+          <TalaqahStudio
+            currentGrade={currentGrade}
+            initialUnitId={talaqahContext.unitId}
+            initialLessonId={talaqahContext.lessonId}
+            studentName={studentName}
+            onAddStars={handleAddStars}
+            onBackToUnits={() => setActiveTab('units')}
+          />
+        )}
+
+        {activeTab === 'exams' && (
+          <ExamsHub
+            currentGrade={currentGrade}
+            studentName={studentName}
+            onAddStars={handleAddStars}
+            onQuizCompleted={handleQuizCompleted}
+            onBackToHome={() => setActiveTab('units')}
           />
         )}
 

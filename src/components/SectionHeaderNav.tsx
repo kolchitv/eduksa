@@ -48,6 +48,7 @@ export const SectionHeaderNav: React.FC<SectionHeaderNavProps> = ({
 
   const sectionsList: { id: TabType; title: string; icon: React.ElementType; color: string }[] = [
     { id: 'units', title: 'الوحدات والمناهج', icon: BookOpen, color: 'text-blue-600' },
+    { id: 'talaqah', title: 'برنامج طلاقة للقراءة', icon: Sparkles, color: 'text-emerald-700' },
     { id: 'reading_path', title: 'مسار القراءة', icon: Compass, color: 'text-purple-600' },
     { id: 'foundation', title: 'معمل التأسيس', icon: Sparkles, color: 'text-emerald-600' },
     { id: 'spelling', title: 'أبطال الإملاء', icon: Edit3, color: 'text-amber-600' },

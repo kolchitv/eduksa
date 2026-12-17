@@ -63,6 +63,7 @@ export interface LearnerProgressDoc {
   dictationAverage: number;
   skillsNeedingSupport: string[];
   recommendedActivities: string[];
+  acquiredSkills?: string[];
   lastActivityAt?: unknown;
 }
 
