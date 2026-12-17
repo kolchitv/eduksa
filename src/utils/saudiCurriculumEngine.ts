@@ -27,6 +27,7 @@ export interface SaudiCurriculumLessonContext {
   phenomenaTitles: string[];
   targetWords: Array<{ word: string; meaning?: string }>;
   decodableTargetWords: Array<{ word: string; meaning?: string }>;
+  targetPhrases: string[];
   targetSentences: string[];
   readingSkills: string[];
 }
@@ -160,6 +161,19 @@ export function buildSaudiLessonContext(
     readingSkills.push('القراءة الجهرية السليمة والفهم القرائي');
   }
 
+  const targetPhrases: string[] = [];
+  for (const s of sentences) {
+    const words = s.trim().split(/\s+/).filter(Boolean);
+    for (let i = 0; i < words.length; i += 3) {
+      const chunk = words.slice(i, i + 3).join(' ');
+      if (chunk.split(/\s+/).length >= 2 && !targetPhrases.includes(chunk)) {
+        targetPhrases.push(chunk);
+      }
+      if (targetPhrases.length >= 8) break;
+    }
+    if (targetPhrases.length >= 8) break;
+  }
+
   // Ensure lesson full text usage is grounded
   void fullText;
 
@@ -183,6 +197,10 @@ export function buildSaudiLessonContext(
     targetWords: rawTargetWords,
     decodableTargetWords:
       decodableFromLesson.length > 0 ? decodableFromLesson : fallbackDecodable,
+    targetPhrases:
+      targetPhrases.length > 0
+        ? targetPhrases
+        : rawTargetWords.slice(0, 4).map((w) => w.word),
     targetSentences: sentences,
     readingSkills,
   };

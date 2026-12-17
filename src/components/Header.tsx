@@ -50,6 +50,7 @@ export type TabType =
   | 'whiteboard'
   | 'reading_path'
   | 'talaqah'
+  | 'subscription'
   | 'spelling_champions'
   | 'grade1_workbook'
   | 'learning_games'
@@ -523,7 +524,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <Sparkles className="w-3.5 h-3.5 text-amber-500" />
                 <span>برنامج طلاقة</span>
                 <span className="bg-emerald-700 text-white text-[9px] px-1.5 py-0.2 rounded-full font-black">
-                  ١٥ نشاطاً
+                  ١٦ محطة
                 </span>
               </button>
 
@@ -801,8 +802,12 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   id="header-pricing-btn"
                   type="button"
-                  onClick={openPricingModal}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-black whitespace-nowrap cursor-pointer bg-amber-400 hover:bg-amber-300 text-slate-950 flex items-center gap-1"
+                  onClick={() => onChangeTab('subscription')}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-black whitespace-nowrap cursor-pointer flex items-center gap-1 transition-colors ${
+                    activeTab === 'subscription'
+                      ? 'bg-slate-900 text-amber-300 ring-2 ring-amber-400'
+                      : 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                  }`}
                 >
                   <Crown className="w-3 h-3" />
                   <span>{entitlement.isTrialActive ? `تجربة (${entitlement.trialDaysRemaining}ي)` : 'الاشتراكات'}</span>
@@ -933,8 +938,26 @@ export const Header: React.FC<HeaderProps> = ({
                   <span>برنامج «طلاقة» للقراءة</span>
                 </div>
                 <span className="text-[10px] bg-emerald-700 text-white px-2 py-0.5 rounded-full">
-                  ١٥ نشاطاً
+                  ١٦ محطة
                 </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeTab('subscription');
+                  setIsMobileMenuOpen(false);
+                }}
+                className={`w-full flex items-center justify-between p-2.5 rounded-xl text-sm font-black ${
+                  activeTab === 'subscription'
+                    ? 'bg-slate-900 text-amber-300'
+                    : 'text-slate-900 bg-amber-100/70 border border-amber-300'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <Crown className="w-4 h-4 text-amber-600" />
+                  <span>الاشتراكات (٥ ر.س / ٧ أيام مجاناً)</span>
+                </div>
               </button>
 
               <button

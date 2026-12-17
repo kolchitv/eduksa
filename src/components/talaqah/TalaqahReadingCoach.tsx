@@ -218,9 +218,14 @@ export const TalaqahReadingCoach: React.FC<TalaqahReadingCoachProps> = ({
     setManualOverrides((prev) => ({ ...prev, [idx]: next }));
   };
 
+  const spokenWordsCount = transcript.trim() ? transcript.trim().split(/\s+/).filter(Boolean).length : 0;
+  const hasManualOverrides = Object.keys(manualOverrides).length > 0;
+  const isSpeechReliableForGemini =
+    hasManualOverrides || (spokenWordsCount >= 2 && speechConfidence !== null && speechConfidence >= 0.65);
+
   const handleSaveAndAskGemini = async (withAi: boolean) => {
     if (!analysis) return;
-    const isManual = Object.keys(manualOverrides).length > 0;
+    const isManual = hasManualOverrides;
     const difficultyBand: TalaqahAttemptRecord['difficultyBand'] =
       ctx.lessonOrderInGrade <= 6 ? 'decoding' : activeSentence.split(/\s+/).length <= 8 ? 'short_sentence' : 'passage';
 
@@ -239,6 +244,13 @@ export const TalaqahReadingCoach: React.FC<TalaqahReadingCoachProps> = ({
     setSavedNotice('تم حفظ نتيجة هذه المحاولة وتحديث بطاقات المراجعة المتباعدة ✓');
 
     if (!withAi) return;
+
+    if (!isSpeechReliableForGemini) {
+      setAiError(
+        'التقاط الصوت التلقائي غير مكتمل أو منخفض الثقة؛ لتفادي أي تقييم غير دقيق، يرجى إعادة القراءة بوضوح أو مراجعة الكلمات يدوياً بالضغط عليها قبل استشارة المعلم الذكي (Gemini).'
+      );
+      return;
+    }
 
     setLoadingAi(true);
     setAiError('');
@@ -535,9 +547,18 @@ export const TalaqahReadingCoach: React.FC<TalaqahReadingCoachProps> = ({
 
             <button
               type="button"
-              disabled={loadingAi}
+              disabled={loadingAi || !isSpeechReliableForGemini}
               onClick={() => handleSaveAndAskGemini(true)}
-              className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+              className={`px-5 py-2.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-colors ${
+                isSpeechReliableForGemini
+                  ? 'bg-slate-900 hover:bg-slate-800 text-amber-300 cursor-pointer'
+                  : 'bg-slate-200 text-slate-500 cursor-not-allowed'
+              }`}
+              title={
+                isSpeechReliableForGemini
+                  ? 'إرسال التقييم الموثوق للحصول على خطة علاجية من Gemini'
+                  : 'يلزم التقاط صوتي موثوق أو مراجعة يدوية لكلمة واحدة على الأقل قبل التحليل'
+              }
             >
               <Bot className="w-4 h-4" />
               <span>

@@ -6,11 +6,16 @@ import {
   ClipboardCheck,
   Crown,
   Flame,
+  FolderOpen,
+  Gamepad2,
+  Layers,
   Mic,
+  PenTool,
   ShieldCheck,
   Sparkles,
   Star,
   Stethoscope,
+  Volume2,
 } from 'lucide-react';
 import { GRADES_DATA } from '../../data/curriculumData';
 import { GradeId } from '../../types/curriculum';
@@ -32,17 +37,44 @@ import { TalaqahDiagnosticView } from './TalaqahDiagnosticView';
 import { TalaqahClinicView, TalaqahDailyJourney } from './TalaqahClinicAndDaily';
 import { TalaqahReadingCoach } from './TalaqahReadingCoach';
 import { TalaqahReportPanel } from './TalaqahReportPanel';
+import { ReadingPathwayStudio } from '../readingPath/ReadingPathwayStudio';
+import { FoundationStudio } from '../FoundationStudio';
+import { FathAlRahmanStudio } from '../FathAlRahmanStudio';
+import { VisualDictionary } from '../VisualDictionary';
+import { LearningGamesHub } from '../games/LearningGamesHub';
+import { Grade1SupportPlans } from '../Grade1SupportPlans';
+import { SpellingChampionsStudio } from '../SpellingChampionsStudio';
 
-export type TalaqahSubTab = 'fluency' | 'coach' | 'diagnostic' | 'clinic' | 'daily' | 'report';
+export type TalaqahSubTab =
+  | 'fluency'
+  | 'coach'
+  | 'diagnostic'
+  | 'clinic'
+  | 'daily'
+  | 'report'
+  | 'tools';
+
+export type TalaqahIntegratedToolId =
+  | 'reading_path'
+  | 'foundation'
+  | 'fath_alrahman'
+  | 'dictionary'
+  | 'learning_games'
+  | 'support_plans'
+  | 'spelling_champions';
 
 interface TalaqahStudioProps {
   currentGrade: GradeId;
   initialUnitId?: string;
   initialLessonId?: string;
   initialSubTab?: TalaqahSubTab;
+  onSubTabChange?: (tab: TalaqahSubTab) => void;
   studentName: string;
   onAddStars: (count: number) => void;
   onBackToUnits?: () => void;
+  onOpenWorksheetTab?: () => void;
+  onOpenWorkbookTab?: () => void;
+  onOpenCertificate?: () => void;
 }
 
 function mapFluencyIdToFirestoreType(
@@ -81,9 +113,13 @@ export const TalaqahStudio: React.FC<TalaqahStudioProps> = ({
   initialUnitId,
   initialLessonId,
   initialSubTab = 'fluency',
+  onSubTabChange,
   studentName,
   onAddStars,
   onBackToUnits,
+  onOpenWorksheetTab,
+  onOpenWorkbookTab,
+  onOpenCertificate,
 }) => {
   const {
     isAdmin,
@@ -107,6 +143,12 @@ export const TalaqahStudio: React.FC<TalaqahStudioProps> = ({
   const [selectedUnitId, setSelectedUnitId] = useState<string>(initialUnitId || '');
   const [selectedLessonId, setSelectedLessonId] = useState<string>(initialLessonId || '');
   const [subTab, setSubTab] = useState<TalaqahSubTab>(initialSubTab);
+  const [activeTool, setActiveTool] = useState<TalaqahIntegratedToolId>('reading_path');
+
+  const selectSubTab = (tab: TalaqahSubTab) => {
+    setSubTab(tab);
+    onSubTabChange?.(tab);
+  };
 
   useEffect(() => {
     setSelectedGrade(validGradeId);
@@ -311,6 +353,19 @@ export const TalaqahStudio: React.FC<TalaqahStudioProps> = ({
 
   const gradeOptions = Object.values(GRADES_DATA).filter((g) => g.units.length > 0);
 
+  const matchedReadingTrack: 'all' | 'struggling' | 'short_text' | 'advanced' = useMemo(() => {
+    const lvl = state.diagnosticResult?.levelId;
+    if (lvl === 'level_1_letters' || lvl === 'level_2_syllables') return 'struggling';
+    if (lvl === 'level_3_words') return 'short_text';
+    if (lvl === 'level_4_fluency') return 'advanced';
+    return 'struggling';
+  }, [state.diagnosticResult?.levelId]);
+
+  const matchedFathGrade: 'all' | 'kg' | 'grade1' | 'grade2' | 'grade3' | 'upper_grades' =
+    selectedGrade === 'grade1' || selectedGrade === 'grade2' || selectedGrade === 'grade3'
+      ? selectedGrade
+      : 'grade1';
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6" dir="rtl">
       {/* Talaqah Hero Banner */}
@@ -330,7 +385,7 @@ export const TalaqahStudio: React.FC<TalaqahStudioProps> = ({
               طلاقة: من الحرف إلى الكلمة، ومن الكلمة إلى النص
             </h1>
             <p className="text-xs sm:text-sm text-emerald-100/90 max-w-3xl leading-relaxed">
-              مسار تدريبي متخصص في تنمية الطلاقة القرائية مرتبط مباشرة بوحدات ودروس مقرر لغتي السعودي، يحترم تسلسل الحروف المدروسة ويطبق قاعدة الدقة قبل السرعة.
+              مسار تدريبي متخصص في تنمية الطلاقة القرائية مرتبط مباشرة بوحدات ودروس مقرر لغتي السعودي للصفوف الأولية (الأول، الثاني، الثالث الابتدائي) وما بعدها، يصنّف المتعلم حسب مهارته القرائية الفعلية وليس العمر أو الصف فقط.
             </p>
           </div>
 
@@ -357,6 +412,52 @@ export const TalaqahStudio: React.FC<TalaqahStudioProps> = ({
                 <span>العودة للوحدة</span>
               </button>
             )}
+          </div>
+        </div>
+
+        {/* Skill-Based Placement Strip (Not Age/Grade Alone) + Primary Grades 1-3 Quick Anchor */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-white/10">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-bold text-emerald-200">التصنيف المهاري الفعلي (وليس العمر أو الصف فقط):</span>
+            {state.diagnosticResult ? (
+              <span className="px-3 py-1 rounded-xl bg-amber-400 text-slate-950 font-black">
+                {state.diagnosticResult.startingLevelTitleAr} ({state.diagnosticResult.overallScore}٪)
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => selectSubTab('diagnostic')}
+                className="px-3 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black cursor-pointer"
+              >
+                ابدأ الاختبار التشخيصي لتحديد المستوى الفعلي للطفل ◀
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-bold text-emerald-200">صفوف التأسيس المستهدفة:</span>
+            {(['grade1', 'grade2', 'grade3'] as GradeId[]).map((gId) => {
+              const label = gId === 'grade1' ? 'أول ابتدائي' : gId === 'grade2' ? 'ثاني ابتدائي' : 'ثالث ابتدائي';
+              return (
+                <button
+                  key={gId}
+                  type="button"
+                  onClick={() => {
+                    setSelectedGrade(gId);
+                    const firstU = GRADES_DATA[gId]?.units?.[0];
+                    setSelectedUnitId(firstU?.id || '');
+                    setSelectedLessonId(firstU?.lessons?.[0]?.id || '');
+                  }}
+                  className={`px-2.5 py-1 rounded-xl text-[11px] font-black cursor-pointer transition-all ${
+                    selectedGrade === gId
+                      ? 'bg-white text-emerald-950 shadow-xs'
+                      : 'bg-white/10 text-emerald-100 hover:bg-white/20'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -421,13 +522,14 @@ export const TalaqahStudio: React.FC<TalaqahStudioProps> = ({
       </div>
 
       {/* Sub-Tabs Navigation */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
         {[
-          { id: 'fluency' as TalaqahSubTab, title: 'محرك الطلاقة (١٥)', icon: BookOpen },
+          { id: 'fluency' as TalaqahSubTab, title: 'محرك الطلاقة (١٦)', icon: BookOpen },
           { id: 'coach' as TalaqahSubTab, title: 'القراءة والتحليل الصوتي', icon: Mic },
           { id: 'diagnostic' as TalaqahSubTab, title: 'الاختبار التشخيصي (٩)', icon: ClipboardCheck },
           { id: 'clinic' as TalaqahSubTab, title: 'عيادة القراءة والمراجعة', icon: Stethoscope },
           { id: 'daily' as TalaqahSubTab, title: 'التدريب اليومي (١٠د)', icon: Flame },
+          { id: 'tools' as TalaqahSubTab, title: 'أدوات المنصة المدمجة', icon: Layers },
           { id: 'report' as TalaqahSubTab, title: 'تقرير ولي الأمر/المعلم', icon: BarChart3 },
         ].map((tab) => {
           const Icon = tab.icon;
@@ -436,7 +538,7 @@ export const TalaqahStudio: React.FC<TalaqahStudioProps> = ({
             <button
               key={tab.id}
               type="button"
-              onClick={() => setSubTab(tab.id)}
+              onClick={() => selectSubTab(tab.id)}
               className={`p-3 rounded-2xl border text-right font-black text-xs transition-all cursor-pointer flex items-center gap-2 ${
                 active
                   ? 'bg-emerald-700 text-white border-emerald-700 shadow-md'
@@ -483,8 +585,8 @@ export const TalaqahStudio: React.FC<TalaqahStudioProps> = ({
         <TalaqahDiagnosticView
           existingResult={state.diagnosticResult}
           onCompleteDiagnostic={handleDiagnosticCompleted}
-          onGoToClinic={() => setSubTab('clinic')}
-          onGoToFluency={() => setSubTab('fluency')}
+          onGoToClinic={() => selectSubTab('clinic')}
+          onGoToFluency={() => selectSubTab('fluency')}
         />
       )}
 
@@ -504,8 +606,101 @@ export const TalaqahStudio: React.FC<TalaqahStudioProps> = ({
         <TalaqahDailyJourney
           state={state}
           onCompleteDailyStep={handleCompleteDailyStep}
-          onOpenTab={(t) => setSubTab(t)}
+          onOpenTab={(t) => selectSubTab(t)}
         />
+      )}
+
+      {subTab === 'tools' && (
+        <div className="space-y-5">
+          <div className="bg-white rounded-3xl p-4 sm:p-5 border border-emerald-200 shadow-xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-black text-slate-900">
+                  إعادة توظيف مختبرات المنصة داخل «طلاقة» (بدون تكرار أو تجزئة)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  يُفتح كل مكون هنا مضبوطاً تلقائياً على مستوى المهارة القرائية للطفل ({state.diagnosticResult?.startingLevelTitleAr || 'التأسيسي'}) وصفه الحالي ({ctx.gradeName}).
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+              {[
+                { id: 'reading_path' as TalaqahIntegratedToolId, title: 'مسار الانطلاق', icon: BookOpen },
+                { id: 'foundation' as TalaqahIntegratedToolId, title: 'معمل التأسيس', icon: Sparkles },
+                { id: 'fath_alrahman' as TalaqahIntegratedToolId, title: 'فتح الرحمن', icon: Volume2 },
+                { id: 'dictionary' as TalaqahIntegratedToolId, title: 'القاموس الصوتي', icon: Volume2 },
+                { id: 'learning_games' as TalaqahIntegratedToolId, title: 'ألعاب التأسيس', icon: Gamepad2 },
+                { id: 'support_plans' as TalaqahIntegratedToolId, title: 'خطط الدعم', icon: FolderOpen },
+                { id: 'spelling_champions' as TalaqahIntegratedToolId, title: 'أبطال الإملاء', icon: PenTool },
+              ].map((tool) => {
+                const ToolIcon = tool.icon;
+                const isSelected = activeTool === tool.id;
+                return (
+                  <button
+                    key={tool.id}
+                    type="button"
+                    onClick={() => setActiveTool(tool.id)}
+                    className={`p-2.5 rounded-2xl border text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all ${
+                      isSelected
+                        ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
+                        : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-emerald-50'
+                    }`}
+                  >
+                    <ToolIcon className={`w-4 h-4 shrink-0 ${isSelected ? 'text-amber-300' : 'text-emerald-700'}`} />
+                    <span>{tool.title}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="rounded-3xl border border-slate-200 bg-white overflow-hidden">
+            {activeTool === 'reading_path' && (
+              <ReadingPathwayStudio
+                studentName={profile?.displayName || studentName}
+                onAddStars={awardTalaqahStars}
+                onBackToHome={() => selectSubTab('fluency')}
+                initialTrack={matchedReadingTrack}
+              />
+            )}
+            {activeTool === 'foundation' && <FoundationStudio />}
+            {activeTool === 'fath_alrahman' && (
+              <FathAlRahmanStudio
+                onAddStars={awardTalaqahStars}
+                initialGrade={matchedFathGrade}
+              />
+            )}
+            {activeTool === 'dictionary' && (
+              <VisualDictionary
+                currentGrade={selectedGrade}
+                onAddStars={awardTalaqahStars}
+                studentName={profile?.displayName || studentName}
+              />
+            )}
+            {activeTool === 'learning_games' && (
+              <LearningGamesHub
+                studentName={profile?.displayName || studentName}
+                onAddStars={awardTalaqahStars}
+                onBackToMain={() => selectSubTab('fluency')}
+              />
+            )}
+            {activeTool === 'support_plans' && (
+              <Grade1SupportPlans
+                onBackToUnits={() => selectSubTab('fluency')}
+                onOpenWorksheet={onOpenWorksheetTab}
+                onOpenGrade1Workbook={onOpenWorkbookTab}
+              />
+            )}
+            {activeTool === 'spelling_champions' && (
+              <SpellingChampionsStudio
+                studentName={profile?.displayName || studentName}
+                onAddStars={awardTalaqahStars}
+                onOpenCertificate={onOpenCertificate}
+                onBackToHome={() => selectSubTab('fluency')}
+              />
+            )}
+          </div>
+        </div>
       )}
 
       {subTab === 'report' && <TalaqahReportPanel ctx={ctx} state={state} />}
@@ -515,7 +710,7 @@ export const TalaqahStudio: React.FC<TalaqahStudioProps> = ({
         <div className="flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
           <span>
-            النسخة المجانية تشمل تصفح المناهج والاختبار التشخيصي الأولي وأول ٤ محطات طلاقة • الباقة المميزة (٥ ر.س شهرياً / ٤٩ ر.س سنوياً) تفتح الأنشطة الـ ١٥ والعيادة الكاملة والتقارير.
+            النسخة المجانية تشمل تصفح المناهج والاختبار التشخيصي الأولي وأول محطات طلاقة التأسيسية • الباقة المميزة (٥ ر.س شهرياً / ٤٩ ر.س سنوياً) تفتح الأنشطة الـ ١٦ والعيادة الكاملة والتقارير.
           </span>
         </div>
         <button

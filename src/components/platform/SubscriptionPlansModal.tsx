@@ -14,9 +14,14 @@ import { useAuthPlatform } from '../../context/AuthPlatformContext';
 interface SubscriptionPlansModalProps {
   isOpen: boolean;
   onClose: () => void;
+  inlinePage?: boolean;
 }
 
-export const SubscriptionPlansModal: React.FC<SubscriptionPlansModalProps> = ({ isOpen, onClose }) => {
+export const SubscriptionPlansModal: React.FC<SubscriptionPlansModalProps> = ({
+  isOpen,
+  onClose,
+  inlinePage = false,
+}) => {
   const {
     firebaseUser,
     entitlement,
@@ -92,15 +97,24 @@ export const SubscriptionPlansModal: React.FC<SubscriptionPlansModalProps> = ({ 
     }
   };
 
-  return (
+  const cardContent = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs"
-      onClick={onClose}
+      className={
+        inlinePage
+          ? 'max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6'
+          : 'relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-emerald-200 overflow-hidden max-h-[92vh] overflow-y-auto'
+      }
+      onClick={(e) => {
+        if (!inlinePage) e.stopPropagation();
+      }}
       dir="rtl"
     >
       <div
-        className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-emerald-200 overflow-hidden max-h-[92vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
+        className={
+          inlinePage
+            ? 'bg-white rounded-3xl shadow-xl border border-emerald-200 overflow-hidden'
+            : ''
+        }
       >
         <div className="bg-gradient-to-r from-emerald-900 via-teal-800 to-slate-900 p-6 text-white flex items-center justify-between">
           <div>
@@ -119,6 +133,7 @@ export const SubscriptionPlansModal: React.FC<SubscriptionPlansModalProps> = ({ 
             type="button"
             onClick={onClose}
             className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
+            title={inlinePage ? 'العودة للوحدات' : 'إغلاق'}
           >
             <X className="w-5 h-5" />
           </button>
@@ -302,6 +317,20 @@ export const SubscriptionPlansModal: React.FC<SubscriptionPlansModalProps> = ({ 
           )}
         </div>
       </div>
+    </div>
+  );
+
+  if (inlinePage) {
+    return cardContent;
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs"
+      onClick={onClose}
+      dir="rtl"
+    >
+      {cardContent}
     </div>
   );
 };

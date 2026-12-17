@@ -20,7 +20,7 @@ import { AppInstallAndTelegramModal } from './components/AppInstallAndTelegramMo
 import { Grade1SupportPlans } from './components/Grade1SupportPlans';
 import { InteractiveWhiteboard } from './components/whiteboard/InteractiveWhiteboard';
 import { ReadingPathwayStudio } from './components/readingPath/ReadingPathwayStudio';
-import { TalaqahStudio } from './components/talaqah/TalaqahStudio';
+import { TalaqahStudio, TalaqahSubTab } from './components/talaqah/TalaqahStudio';
 import { SummariesStudio } from './components/SummariesStudio';
 import { SpellingChampionsStudio } from './components/SpellingChampionsStudio';
 import { Grade1WrittenWorksheetStudio } from './components/Grade1WrittenWorksheetStudio';
@@ -84,19 +84,29 @@ function AppContent() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedReadingTrack, setSelectedReadingTrack] = useState<'all' | 'struggling' | 'short_text' | 'advanced'>(initialRoute.readingTrack || 'all');
   const [talaqahContext, setTalaqahContext] = useState<{ unitId?: string; lessonId?: string }>({});
+  const [talaqaSubTab, setTalaqaSubTab] = useState<TalaqahSubTab>(initialRoute.talaqaSection || 'fluency');
   const [copiedLinkToast, setCopiedLinkToast] = useState<boolean>(false);
 
   // Dedicated URL Synchronization & Dynamic SEO Metadata
   useEffect(() => {
-    const targetUrl = getUrlForRoute(activeTab, currentGrade, selectedReadingTrack);
-    const seo = getSeoMetadata({ tab: activeTab, grade: currentGrade, readingTrack: selectedReadingTrack });
+    const targetUrl = getUrlForRoute(activeTab, currentGrade, selectedReadingTrack, talaqaSubTab);
+    const seo = getSeoMetadata({
+      tab: activeTab,
+      grade: currentGrade,
+      readingTrack: selectedReadingTrack,
+      talaqaSection: talaqaSubTab,
+    });
     applySeoMetadataToDom(seo);
 
     // Keep URL in sync without triggering full page reload
     if (typeof window !== 'undefined' && (window.location.pathname + window.location.search) !== targetUrl) {
-      window.history.pushState({ tab: activeTab, grade: currentGrade, readingTrack: selectedReadingTrack }, '', targetUrl);
+      window.history.pushState(
+        { tab: activeTab, grade: currentGrade, readingTrack: selectedReadingTrack, talaqaSection: talaqaSubTab },
+        '',
+        targetUrl
+      );
     }
-  }, [activeTab, currentGrade, selectedReadingTrack]);
+  }, [activeTab, currentGrade, selectedReadingTrack, talaqaSubTab]);
 
   // Handle browser Back / Forward navigation (popstate)
   useEffect(() => {
@@ -105,6 +115,7 @@ function AppContent() {
       setActiveTab(route.tab);
       setCurrentGrade(route.grade);
       if (route.readingTrack) setSelectedReadingTrack(route.readingTrack);
+      if (route.talaqaSection) setTalaqaSubTab(route.talaqaSection);
       const seo = getSeoMetadata(route);
       applySeoMetadataToDom(seo);
     };
@@ -162,7 +173,7 @@ function AppContent() {
 
   const handleCopyCurrentPageLink = () => {
     if (typeof window === 'undefined') return;
-    const targetPath = getUrlForRoute(activeTab, currentGrade, selectedReadingTrack);
+    const targetPath = getUrlForRoute(activeTab, currentGrade, selectedReadingTrack, talaqaSubTab);
     const domain = window.location.origin && !window.location.origin.includes('localhost')
       ? window.location.origin
       : 'https://www.arabicksa.com';
@@ -282,21 +293,73 @@ function AppContent() {
         {activeTab === 'kg' && <KgStudio />}
 
         {(activeTab === 'units' || activeTab === 'home') && (
-          <UnitViewer
-            curriculum={currentCurriculum}
-            onOpenQuizForLesson={() => setActiveTab('quiz')}
-            onOpenWorksheetForLesson={() => setActiveTab('worksheets')}
-            onOpenSupportPlans={() => setActiveTab('support_plans')}
-            onOpenReadingPathway={handleOpenReadingPathway}
-            onOpenSummaries={() => setActiveTab('summaries')}
-            onOpenSpellingChampions={() => setActiveTab('spelling_champions')}
-            onOpenExams={() => setActiveTab('exams')}
-            onOpenTalaqahForLesson={(unitId, lessonId) => {
-              setTalaqahContext({ unitId, lessonId });
-              setActiveTab('talaqah');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          />
+          <>
+            {/* Homepage Featured Banner for Talaqah Program */}
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+              <div className="bg-gradient-to-l from-emerald-950 via-teal-900 to-slate-900 text-white rounded-3xl p-6 sm:p-8 border border-amber-400/40 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div className="space-y-2.5 max-w-3xl">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-3 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-black">
+                      برنامج «طلاقة» • ArabiaEasy Prof SAID
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-emerald-100 text-[11px] font-bold">
+                      للصفوف الأولية (١–٣ الابتدائي) وفق مقرر لغتي السعودي
+                    </span>
+                  </div>
+                  <h2 className="text-xl sm:text-2xl lg:text-3xl font-black font-alexandria leading-snug">
+                    هل يعرف طفلك الحروف ولكنه لا يزال يقرأ بالتهجئة؟
+                  </h2>
+                  <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
+                    من الحرف إلى الكلمة، ومن الكلمة إلى النص — عبر ٧ مراحل متدرجة (الأصوات ← المقاطع ← الكلمات ← العبارات ← الجمل ← النصوص ← الفهم القرائي)، وتصنيف دقيق حسب المهارة القرائية الفعلية.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 shrink-0">
+                  <button
+                    id="home-talaqa-assessment-cta"
+                    type="button"
+                    onClick={() => {
+                      setTalaqaSubTab('diagnostic');
+                      setActiveTab('talaqah');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="px-5 py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm shadow-lg cursor-pointer transition-all"
+                  >
+                    اختبر مستوى طفلك مجانًا
+                  </button>
+                  <button
+                    id="home-talaqa-open-btn"
+                    type="button"
+                    onClick={() => {
+                      setTalaqaSubTab('fluency');
+                      setActiveTab('talaqah');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="px-4 py-3.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs sm:text-sm cursor-pointer transition-all"
+                  >
+                    برنامج طلاقة
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <UnitViewer
+              curriculum={currentCurriculum}
+              onOpenQuizForLesson={() => setActiveTab('quiz')}
+              onOpenWorksheetForLesson={() => setActiveTab('worksheets')}
+              onOpenSupportPlans={() => setActiveTab('support_plans')}
+              onOpenReadingPathway={handleOpenReadingPathway}
+              onOpenSummaries={() => setActiveTab('summaries')}
+              onOpenSpellingChampions={() => setActiveTab('spelling_champions')}
+              onOpenExams={() => setActiveTab('exams')}
+              onOpenTalaqahForLesson={(unitId, lessonId) => {
+                setTalaqahContext({ unitId, lessonId });
+                setTalaqaSubTab('fluency');
+                setActiveTab('talaqah');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+          </>
         )}
 
         {activeTab === 'talaqah' && (
@@ -304,9 +367,22 @@ function AppContent() {
             currentGrade={currentGrade}
             initialUnitId={talaqahContext.unitId}
             initialLessonId={talaqahContext.lessonId}
+            initialSubTab={talaqaSubTab}
+            onSubTabChange={setTalaqaSubTab}
             studentName={studentName}
             onAddStars={handleAddStars}
             onBackToUnits={() => setActiveTab('units')}
+            onOpenWorksheetTab={() => setActiveTab('worksheets')}
+            onOpenWorkbookTab={() => setActiveTab('grade1_workbook')}
+            onOpenCertificate={() => setIsCertificateOpen(true)}
+          />
+        )}
+
+        {activeTab === 'subscription' && (
+          <SubscriptionPlansModal
+            isOpen={true}
+            onClose={() => setActiveTab('units')}
+            inlinePage={true}
           />
         )}
 

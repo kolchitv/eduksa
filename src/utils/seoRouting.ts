@@ -1,11 +1,13 @@
 import { GradeId } from '../types/curriculum';
 import { TabType } from '../components/Header';
 import { GRADES_DATA } from '../data/curriculumData';
+import type { TalaqahSubTab } from '../components/talaqah/TalaqahStudio';
 
 export interface RouteState {
   tab: TabType;
   grade: GradeId;
   readingTrack?: 'all' | 'struggling' | 'short_text' | 'advanced';
+  talaqaSection?: TalaqahSubTab;
 }
 
 export interface SeoMetadata {
@@ -59,6 +61,7 @@ export function parseRouteFromLocation(): RouteState {
   let tab: TabType = 'units';
   let grade: GradeId = 'grade1';
   let readingTrack: 'all' | 'struggling' | 'short_text' | 'advanced' = 'all';
+  let talaqaSection: TalaqahSubTab | undefined = undefined;
 
   if (queryTab && isValidTab(queryTab)) {
     tab = queryTab;
@@ -70,7 +73,7 @@ export function parseRouteFromLocation(): RouteState {
     readingTrack = queryTrack;
   }
 
-  // 2. Parse path-based routes (e.g. /summaries, /units/intermediate1, /reading-path/struggling)
+  // 2. Parse path-based routes (e.g. /summaries, /units/intermediate1, /reading-path/struggling, /talaqa/*, /subscription)
   const segments = effectivePathname.split('/').filter(Boolean);
 
   if (segments.length > 0) {
@@ -82,9 +85,28 @@ export function parseRouteFromLocation(): RouteState {
       if (second && GRADES_DATA[second as GradeId]) {
         grade = second as GradeId;
       }
-    } else if (first === 'talaqah' || first === 'fluency') {
+    } else if (first === 'talaqa' || first === 'talaqah' || first === 'fluency') {
       tab = 'talaqah';
-      if (second && GRADES_DATA[second as GradeId]) grade = second as GradeId;
+      if (second === 'assessment') {
+        talaqaSection = 'diagnostic';
+      } else if (second === 'daily') {
+        talaqaSection = 'daily';
+      } else if (second === 'clinic') {
+        talaqaSection = 'clinic';
+      } else if (second === 'reading') {
+        talaqaSection = 'coach';
+      } else if (second === 'progress') {
+        talaqaSection = 'report';
+      } else if (second === 'tools') {
+        talaqaSection = 'tools';
+      } else if (second && GRADES_DATA[second as GradeId]) {
+        grade = second as GradeId;
+        talaqaSection = 'fluency';
+      } else {
+        talaqaSection = 'fluency';
+      }
+    } else if (first === 'subscription' || first === 'subscriptions' || first === 'pricing') {
+      tab = 'subscription';
     } else if (first === 'reading-path' || first === 'reading_path' || first === 'reading') {
       tab = 'reading_path';
       if (second && ['all', 'struggling', 'short_text', 'advanced'].includes(second)) {
@@ -150,7 +172,7 @@ export function parseRouteFromLocation(): RouteState {
     }
   }
 
-  return { tab, grade, readingTrack };
+  return { tab, grade, readingTrack, talaqaSection };
 }
 
 function isValidTab(tab: string): tab is TabType {
@@ -171,6 +193,7 @@ function isValidTab(tab: string): tab is TabType {
     'whiteboard',
     'reading_path',
     'talaqah',
+    'subscription',
     'spelling_champions',
     'grade1_workbook',
     'learning_games',
@@ -186,7 +209,12 @@ function isValidTab(tab: string): tab is TabType {
 /**
  * Constructs the canonical dedicated URL path for a given tab and grade
  */
-function getBaseUrlForRoute(tab: TabType, grade?: GradeId, readingTrack?: string): string {
+function getBaseUrlForRoute(
+  tab: TabType,
+  grade?: GradeId,
+  readingTrack?: string,
+  talaqaSection?: TalaqahSubTab
+): string {
   switch (tab) {
     case 'home':
       return grade ? `/?tab=home&grade=${grade}` : '/';
@@ -199,7 +227,15 @@ function getBaseUrlForRoute(tab: TabType, grade?: GradeId, readingTrack?: string
     case 'reading_path':
       return readingTrack && readingTrack !== 'all' ? `/reading-path/${readingTrack}` : '/reading-path';
     case 'talaqah':
-      return grade ? `/talaqah/${grade}` : '/talaqah';
+      if (talaqaSection === 'diagnostic') return '/talaqa/assessment';
+      if (talaqaSection === 'daily') return '/talaqa/daily';
+      if (talaqaSection === 'clinic') return '/talaqa/clinic';
+      if (talaqaSection === 'coach') return '/talaqa/reading';
+      if (talaqaSection === 'report') return '/talaqa/progress';
+      if (talaqaSection === 'tools') return '/talaqa/tools';
+      return '/talaqa';
+    case 'subscription':
+      return '/subscription';
     case 'support_plans':
       return '/support-plans';
     case 'foundation':
@@ -240,8 +276,16 @@ function getBaseUrlForRoute(tab: TabType, grade?: GradeId, readingTrack?: string
   }
 }
 
-export function getUrlForRoute(tab: TabType, grade?: GradeId, readingTrack?: string): string {
-  const path = getBaseUrlForRoute(tab, grade, readingTrack);
+export function getUrlForRoute(
+  tab: TabType,
+  grade?: GradeId,
+  readingTrack?: string,
+  talaqaSection?: TalaqahSubTab
+): string {
+  const path = getBaseUrlForRoute(tab, grade, readingTrack, talaqaSection);
+  if (tab === 'talaqah' || tab === 'subscription') {
+    return path;
+  }
   if (!grade || path.includes('grade=')) return path;
   return `${path}${path.includes('?') ? '&' : '?'}grade=${grade}`;
 }
@@ -253,7 +297,7 @@ export function getSeoMetadata(state: RouteState): SeoMetadata {
   const origin = typeof window !== 'undefined' && window.location.origin && !window.location.origin.includes('localhost') 
     ? window.location.origin 
     : 'https://www.arabicksa.com';
-  const path = getUrlForRoute(state.tab, state.grade, state.readingTrack);
+  const path = getUrlForRoute(state.tab, state.grade, state.readingTrack, state.talaqaSection);
   const canonicalUrl = `${origin}${path}`;
   const gradeData = GRADES_DATA[state.grade] || GRADES_DATA.grade1;
 
@@ -297,11 +341,21 @@ export function getSeoMetadata(state: RouteState): SeoMetadata {
     case 'talaqah':
       return {
         title: `برنامج «طلاقة» لتنمية الطلاقة القرائية - ${gradeData.name} | Arabicksa`,
-        description: 'من الحرف إلى الكلمة، ومن الكلمة إلى النص — برنامج طلاقة المرتبط بالمنهاج السعودي: ١٥ نشاطاً تفاعلياً، اختبار تشخيصي بـ ٩ محاور، عيادة القراءة الذكية، وتقرير ولي الأمر.',
+        description: 'من الحرف إلى الكلمة، ومن الكلمة إلى النص — برنامج طلاقة المرتبط بالمنهاج السعودي: ١٦ محطة تدرج، اختبار تشخيصي بـ ٩ محاور، عيادة القراءة الذكية، وتقرير ولي الأمر.',
         canonicalUrl,
         ogTitle: `برنامج «طلاقة» — من الحرف إلى الكلمة، ومن الكلمة إلى النص`,
         ogDescription: 'تنمية الطلاقة القرائية في لغتي وفق التدرج البيداغوجي السعودي (ArabiaEasy Prof SAID).',
         keywords: 'طلاقة, برنامج طلاقة, الطلاقة القرائية, لغتي الصف الأول, المنهاج السعودي, عيادة القراءة'
+      };
+
+    case 'subscription':
+      return {
+        title: 'الاشتراكات وخطط «طلاقة» - تجربة مجانية ٧ أيام | Arabicksa',
+        description: 'النسخة المجانية للمحتوى الأساسي والاختبار التشخيصي، والنسخة المميزة ٥ ريالات شهرياً أو ٤٩ ريالاً سنوياً مع تجربة مجانية ٧ أيام.',
+        canonicalUrl,
+        ogTitle: 'خطط الاشتراك في منصة Arabicksa وبرنامج طلاقة',
+        ogDescription: 'اشتراك شهري ٥ ريالات أو سنوي ٤٩ ريالاً بالريال السعودي مع تجربة مجانية ٧ أيام.',
+        keywords: 'اشتراك طلاقة, Arabicksa, ArabiaEasy Prof SAID'
       };
 
     case 'learning_games':

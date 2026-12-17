@@ -35,6 +35,29 @@ import {
   TashkeelDisplayMode,
 } from '../../utils/talaqahEngine';
 
+export type FluencyStageId =
+  | 'sounds'
+  | 'syllables'
+  | 'words'
+  | 'phrases'
+  | 'sentences'
+  | 'texts'
+  | 'comprehension';
+
+export const TALAQAH_SEVEN_STAGES: Array<{
+  id: FluencyStageId;
+  order: number;
+  label: string;
+}> = [
+  { id: 'sounds', order: 1, label: 'الأصوات' },
+  { id: 'syllables', order: 2, label: 'المقاطع' },
+  { id: 'words', order: 3, label: 'الكلمات' },
+  { id: 'phrases', order: 4, label: 'العبارات' },
+  { id: 'sentences', order: 5, label: 'الجمل' },
+  { id: 'texts', order: 6, label: 'النصوص' },
+  { id: 'comprehension', order: 7, label: 'الفهم القرائي' },
+];
+
 export type FluencyActivityId =
   | 'vowel_street'
   | 'syllable_train'
@@ -42,6 +65,7 @@ export type FluencyActivityId =
   | 'word_grid'
   | 'word_families'
   | 'confusable_words'
+  | 'phrase_reading'
   | 'reading_pyramid'
   | 'model_reading'
   | 'echo_reading'
@@ -54,25 +78,27 @@ export type FluencyActivityId =
 
 export const FLUENCY_STATIONS: Array<{
   id: FluencyActivityId;
+  stage: FluencyStageId;
   title: string;
   badge: string;
   freeAllowed: boolean;
 }> = [
-  { id: 'vowel_street', title: '١. شارع الأصوات القصيرة والطويلة', badge: 'مجاني', freeAllowed: true },
-  { id: 'syllable_train', title: '٢. قطار المقاطع والدمج الصوتي', badge: 'مجاني', freeAllowed: true },
-  { id: 'flashcards', title: '٣. بطاقات الكلمات الخاطفة', badge: 'مجاني', freeAllowed: true },
-  { id: 'model_reading', title: '٤. القراءة النموذجية', badge: 'مجاني', freeAllowed: true },
-  { id: 'word_grid', title: '٥. شبكة الكلمات', badge: 'مميز', freeAllowed: false },
-  { id: 'word_families', title: '٦. عائلات الكلمات', badge: 'مميز', freeAllowed: false },
-  { id: 'confusable_words', title: '٧. المتشابهات صوتياً وبصرياً', badge: 'مميز', freeAllowed: false },
-  { id: 'reading_pyramid', title: '٨. هرم القراءة التراكمي', badge: 'مميز', freeAllowed: false },
-  { id: 'echo_reading', title: '٩. القراءة بالصدى', badge: 'مميز', freeAllowed: false },
-  { id: 'synced_reading', title: '١٠. القراءة المتزامنة مع الصوت', badge: 'مميز', freeAllowed: false },
-  { id: 'repeated_reading', title: '١١. القراءة المتكررة', badge: 'مميز', freeAllowed: false },
-  { id: 'independent_reading', title: '١٢. القراءة المستقلة', badge: 'مميز', freeAllowed: false },
-  { id: 'minute_challenge', title: '١٣. تحدي الدقيقة (الدقة أولاً)', badge: 'مميز', freeAllowed: false },
-  { id: 'expressive_reading', title: '١٤. القراءة التعبيرية', badge: 'مميز', freeAllowed: false },
-  { id: 'comprehension', title: '١٥. أسئلة الفهم القرائي', badge: 'مميز', freeAllowed: false },
+  { id: 'vowel_street', stage: 'sounds', title: '١. شارع الأصوات القصيرة والطويلة', badge: 'مجاني', freeAllowed: true },
+  { id: 'syllable_train', stage: 'syllables', title: '٢. قطار المقاطع والدمج الصوتي', badge: 'مجاني', freeAllowed: true },
+  { id: 'flashcards', stage: 'words', title: '٣. بطاقات الكلمات الخاطفة', badge: 'مجاني', freeAllowed: true },
+  { id: 'word_grid', stage: 'words', title: '٤. شبكة الكلمات', badge: 'مميز', freeAllowed: false },
+  { id: 'word_families', stage: 'words', title: '٥. عائلات الكلمات', badge: 'مميز', freeAllowed: false },
+  { id: 'confusable_words', stage: 'words', title: '٦. المتشابهات صوتياً وبصرياً', badge: 'مميز', freeAllowed: false },
+  { id: 'phrase_reading', stage: 'phrases', title: '٧. قراءة العبارات المتصلة', badge: 'مجاني', freeAllowed: true },
+  { id: 'reading_pyramid', stage: 'sentences', title: '٨. هرم القراءة التراكمي', badge: 'مميز', freeAllowed: false },
+  { id: 'model_reading', stage: 'sentences', title: '٩. القراءة النموذجية للجمل', badge: 'مجاني', freeAllowed: true },
+  { id: 'echo_reading', stage: 'sentences', title: '١٠. القراءة بالصدى', badge: 'مميز', freeAllowed: false },
+  { id: 'synced_reading', stage: 'texts', title: '١١. القراءة المتزامنة مع الصوت', badge: 'مميز', freeAllowed: false },
+  { id: 'repeated_reading', stage: 'texts', title: '١٢. القراءة المتكررة', badge: 'مميز', freeAllowed: false },
+  { id: 'independent_reading', stage: 'texts', title: '١٣. القراءة المستقلة', badge: 'مميز', freeAllowed: false },
+  { id: 'minute_challenge', stage: 'texts', title: '١٤. تحدي الدقيقة (الدقة أولاً)', badge: 'مميز', freeAllowed: false },
+  { id: 'expressive_reading', stage: 'texts', title: '١٥. القراءة التعبيرية', badge: 'مميز', freeAllowed: false },
+  { id: 'comprehension', stage: 'comprehension', title: '١٦. أسئلة الفهم القرائي', badge: 'مميز', freeAllowed: false },
 ];
 
 interface TalaqahFluencyEngineProps {
@@ -162,6 +188,10 @@ export const TalaqahFluencyEngine: React.FC<TalaqahFluencyEngineProps> = ({
   const [pairIdx, setPairIdx] = useState(0);
   const [pairTarget, setPairTarget] = useState<'a' | 'b'>('a');
   const [pairResult, setPairResult] = useState('');
+
+  // --- 6b. Phrase Reading Stage ---
+  const [phraseIdx, setPhraseIdx] = useState(0);
+  const [masteredPhrases, setMasteredPhrases] = useState<string[]>([]);
 
   // --- 7. Reading Pyramid ---
   const [sentenceIdx, setSentenceIdx] = useState(0);
@@ -300,17 +330,58 @@ export const TalaqahFluencyEngine: React.FC<TalaqahFluencyEngineProps> = ({
         </div>
       </div>
 
-      {/* 15 Stations Selector */}
+      {/* 7-Stage Pedagogical Progression Strip */}
+      <div className="bg-gradient-to-l from-emerald-50 via-teal-50 to-amber-50 rounded-3xl p-4 border border-emerald-200 shadow-xs space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="text-xs sm:text-sm font-black text-emerald-950">
+            التدرج التربوي للطلاقة (اضغط على المرحلة للانتقال المباشر):
+          </h4>
+          <span className="text-[11px] font-bold text-emerald-800">
+            المرحلة الحالية: {TALAQAH_SEVEN_STAGES.find((st) => st.id === activeStationMeta.stage)?.label}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {TALAQAH_SEVEN_STAGES.map((stage, sIdx) => {
+            const isCurrentStage = activeStationMeta.stage === stage.id;
+            return (
+              <React.Fragment key={stage.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const firstInStage = FLUENCY_STATIONS.find((x) => x.stage === stage.id);
+                    if (firstInStage) {
+                      stopSyncedReading();
+                      setActiveId(firstInStage.id);
+                    }
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer border ${
+                    isCurrentStage
+                      ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
+                      : 'bg-white text-slate-800 border-emerald-200 hover:bg-emerald-100'
+                  }`}
+                >
+                  {stage.order}. {stage.label}
+                </button>
+                {sIdx < TALAQAH_SEVEN_STAGES.length - 1 && (
+                  <span className="text-emerald-600 font-black text-xs select-none">←</span>
+                )}
+              </React.Fragment>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 16 Stations Selector */}
       <div className="bg-white rounded-3xl p-4 border border-slate-200 shadow-xs">
         <div className="flex items-center justify-between mb-3">
           <h4 className="text-sm font-black text-slate-900">
-            أنشطة محرك الطلاقة القرائية (١٥ نشاطاً متدرجاً)
+            أنشطة محرك الطلاقة القرائية (١٦ محطة عبر المراحل الـ ٧)
           </h4>
           <span className="text-xs font-bold text-emerald-800">
-            منجز: {completedActivityIds.length} / ١٥
+            منجز: {completedActivityIds.length} / {FLUENCY_STATIONS.length}
           </span>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
           {FLUENCY_STATIONS.map((st) => {
             const active = activeId === st.id;
             const locked = !hasPremiumAccess && !st.freeAllowed;
@@ -848,6 +919,86 @@ export const TalaqahFluencyEngine: React.FC<TalaqahFluencyEngineProps> = ({
                 })}
               </div>
               {pairResult && <p className="text-xs font-black text-emerald-800">{pairResult}</p>}
+            </div>
+          )}
+
+          {/* 7b. PHRASE READING (العبارات المتصلة) */}
+          {activeId === 'phrase_reading' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-base font-black text-slate-900">
+                    قراءة العبارات المتصلة (الربط بين الكلمات بدون تقطيع)
+                  </h4>
+                  <p className="text-xs text-slate-500">
+                    يتدرب الطفل هنا على الانتقال من قراءة كلمة واحدة إلى قراءة عبارة من ٢–٣ كلمات بسلاسة ونفس واحد.
+                  </p>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-black text-emerald-900">
+                  عبارة {(phraseIdx % Math.max(1, ctx.targetPhrases.length)) + 1} من{' '}
+                  {ctx.targetPhrases.length}
+                </span>
+              </div>
+
+              {(() => {
+                const phrases = ctx.targetPhrases.length > 0 ? ctx.targetPhrases : [mainText];
+                const currentPhrase = phrases[phraseIdx % phrases.length];
+                return (
+                  <div className="p-6 rounded-3xl bg-gradient-to-br from-emerald-50 to-teal-50 border-2 border-emerald-200 text-center space-y-4">
+                    <p className="font-amiri text-3xl sm:text-4xl font-black text-emerald-950 leading-relaxed">
+                      {formatTextByTashkeelLevel(currentPhrase, tashkeelLevel)}
+                    </p>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => audioManager.speakArabic(currentPhrase, 0.78)}
+                        className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Volume2 className="w-4 h-4" />
+                        <span>اسمع العبارة متصلة</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextMastered = Array.from(new Set([...masteredPhrases, currentPhrase]));
+                          setMasteredPhrases(nextMastered);
+                          const nextIdx = (phraseIdx + 1) % phrases.length;
+                          setPhraseIdx(nextIdx);
+                          if (nextMastered.length >= Math.min(3, phrases.length)) {
+                            onActivityCompleted({
+                              activityId: 'phrase_reading',
+                              titleAr: 'قراءة العبارات المتصلة',
+                              accuracyPercent: 100,
+                              wordsPracticed: nextMastered.slice(0, 4),
+                            });
+                          }
+                        }}
+                        className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black cursor-pointer"
+                      >
+                        قرأت العبارة بسلاسة ✓ التالي
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap justify-center gap-1.5 pt-2">
+                      {phrases.map((ph, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => setPhraseIdx(i)}
+                          className={`px-3 py-1 rounded-xl text-xs font-bold border cursor-pointer ${
+                            i === phraseIdx % phrases.length
+                              ? 'bg-emerald-700 text-white border-emerald-700'
+                              : masteredPhrases.includes(ph)
+                              ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                              : 'bg-white text-slate-700 border-slate-200'
+                          }`}
+                        >
+                          {formatTextByTashkeelLevel(ph, tashkeelLevel)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
 
